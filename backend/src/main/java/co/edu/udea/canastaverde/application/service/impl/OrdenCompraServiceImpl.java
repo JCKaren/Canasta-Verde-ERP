@@ -64,10 +64,21 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
     @Transactional
     @Auditable(accion = "CREAR", entidad = ENTIDAD)
     public OrdenCompraResponse crear(OrdenCompraRequest request) {
+        return crearConOrigen(request, OrigenOrden.MANUAL);
+    }
+
+    @Override
+    @Transactional
+    @Auditable(accion = "CREAR_DESDE_AGENTE", entidad = ENTIDAD)
+    public OrdenCompraResponse crearDesdeAgente(OrdenCompraRequest request) {
+        return crearConOrigen(request, OrigenOrden.AGENTE);
+    }
+
+    private OrdenCompraResponse crearConOrigen(OrdenCompraRequest request, OrigenOrden origen) {
         sucursalAccessPolicy.validar(request.sucursalId());
         Proveedor proveedor = proveedorActivo(Recursos.obtener(proveedorRepository, request.proveedorId(), "Proveedor"));
         Sucursal sucursal = sucursalActiva(request.sucursalId());
-        OrdenCompra orden = nuevaOrden(proveedor, sucursal, request.fechaEsperada(), OrigenOrden.MANUAL);
+        OrdenCompra orden = nuevaOrden(proveedor, sucursal, request.fechaEsperada(), origen);
         Items.agrupar(request.items()).forEach((productoId, cantidad) ->
                 orden.agregarDetalle(productoActivo(productoId), cantidad));
         return OrdenCompraResponse.detalle(ordenCompraRepository.save(orden));

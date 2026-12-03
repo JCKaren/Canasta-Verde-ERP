@@ -13,6 +13,7 @@ public final class Permisos {
     public static final String APROBACION_ORDENES = "hasAnyRole('GERENTE','COMPRADOR')";
     public static final String RECEPCION_ORDENES = "hasAnyRole('GERENTE','ADMIN_SUCURSAL')";
     public static final String DASHBOARD = "hasAnyRole('GERENTE','ADMIN_SUCURSAL','COMPRADOR')";
+    public static final String ASISTENTE_IA = "hasAnyRole('GERENTE','ADMIN_SUCURSAL','COMPRADOR')";
 
     private Permisos() {
     }
