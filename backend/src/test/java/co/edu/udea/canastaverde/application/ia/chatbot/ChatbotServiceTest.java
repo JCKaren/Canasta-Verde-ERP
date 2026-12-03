@@ -45,11 +45,13 @@ class ChatbotServiceTest {
     @Mock
     private PeriodoResolver periodoResolver;
 
+    private final IaProperties properties = new IaProperties(null, 3, null,
+            new IaProperties.Chatbot("Chatbot", "CONSULTA_CHATBOT", 40, null), null);
     private ChatbotService chatbot;
 
     @BeforeEach
     void configurar() {
-        chatbot = new ChatbotService(motor, herramientas, clienteLlm, registro, periodoResolver,
+        chatbot = new ChatbotService(motor, herramientas, clienteLlm, registro, periodoResolver, properties,
                 Clock.fixed(Instant.parse("2026-12-02T15:00:00Z"), ZoneId.of("America/Bogota")));
         when(motor.nuevoHistorial()).thenReturn(JsonMapper.builder().build().createArrayNode());
         when(periodoResolver.hoy()).thenReturn(LocalDate.of(2026, 12, 2));
@@ -67,7 +69,7 @@ class ChatbotServiceTest {
         assertThat(respuesta.respuesta()).contains("Bello");
         assertThat(respuesta.etiqueta()).isEqualTo(IaProperties.ETIQUETA);
         assertThat(respuesta.herramientasUsadas()).containsExactly("resumen_ventas");
-        verify(registro).exito(eq("CONSULTA_CHATBOT"), eq(ChatbotService.ORIGEN), contains("resumen_ventas"));
+        verify(registro).exito(eq(properties.chatbot().accion()), eq(properties.chatbot().origen()), contains("resumen_ventas"));
     }
 
     @Test
@@ -77,6 +79,6 @@ class ChatbotServiceTest {
         assertThatThrownBy(() -> chatbot.responder(new ChatRequest("hola", null)))
                 .isInstanceOf(IaNoDisponibleException.class)
                 .hasMessage(IaNoDisponibleException.MENSAJE);
-        verify(registro).fallo(eq("CONSULTA_CHATBOT"), eq(ChatbotService.ORIGEN), contains(IaNoDisponibleException.MENSAJE));
+        verify(registro).fallo(eq(properties.chatbot().accion()), eq(properties.chatbot().origen()), contains(IaNoDisponibleException.MENSAJE));
     }
 }

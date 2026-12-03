@@ -29,8 +29,6 @@ import tools.jackson.databind.node.ObjectNode;
 @RequiredArgsConstructor
 public class MotorConversacional {
 
-    static final String SIN_RESPUESTA = "No dispongo de información suficiente para responder en este momento.";
-
     private final ClienteLlm clienteLlm;
     private final ObjectMapper mapper;
     private final IaProperties properties;
@@ -58,7 +56,7 @@ public class MotorConversacional {
             JsonNode contenidoModelo = respuesta.path("candidates").path(0).path("content");
             if (contenidoModelo.isMissingNode()) {
                 log.warn("El modelo no devolvió candidatos: {}", respuesta.path("promptFeedback"));
-                return new ResultadoConversacion(SIN_RESPUESTA, usadas);
+                return new ResultadoConversacion(sinRespuesta(), usadas);
             }
 
             List<JsonNode> llamadas = new ArrayList<>();
@@ -73,7 +71,7 @@ public class MotorConversacional {
 
             if (llamadas.isEmpty()) {
                 String respuestaFinal = texto.toString().trim();
-                return new ResultadoConversacion(respuestaFinal.isEmpty() ? SIN_RESPUESTA : respuestaFinal, usadas);
+                return new ResultadoConversacion(respuestaFinal.isEmpty() ? sinRespuesta() : respuestaFinal, usadas);
             }
 
             // Se agrega el turno del modelo tal como llegó (conserva las firmas de pensamiento de Gemini 3)
@@ -93,7 +91,7 @@ public class MotorConversacional {
             }
         }
         log.warn("Se alcanzó el máximo de {} iteraciones de function calling", properties.maximoIteraciones());
-        return new ResultadoConversacion(SIN_RESPUESTA, usadas);
+        return new ResultadoConversacion(sinRespuesta(), usadas);
     }
 
     public ObjectNode mensaje(String rol, String texto) {
@@ -110,7 +108,7 @@ public class MotorConversacional {
     private ObjectNode ejecutar(Herramienta herramienta, String nombre, JsonNode argumentos) {
         ObjectNode resultado = mapper.createObjectNode();
         if (herramienta == null) {
-            resultado.put("error", "La función '" + nombre + "' no existe");
+            resultado.put("error", properties.respuesta().funcionInexistente().formatted(nombre));
             return resultado;
         }
         try {
@@ -121,9 +119,13 @@ public class MotorConversacional {
             resultado.put("error", e.getMessage());
         } catch (RuntimeException e) {
             log.error("Fallo al ejecutar la herramienta {}", nombre, e);
-            resultado.put("error", "No fue posible ejecutar la consulta '" + nombre + "'");
+            resultado.put("error", properties.respuesta().errorEjecucion().formatted(nombre));
         }
         return resultado;
+    }
+
+    private String sinRespuesta() {
+        return properties.respuesta().sinInformacion();
     }
 
     private ObjectNode solicitud(String instruccionSistema, ArrayNode contenidos, List<Herramienta> herramientas) {

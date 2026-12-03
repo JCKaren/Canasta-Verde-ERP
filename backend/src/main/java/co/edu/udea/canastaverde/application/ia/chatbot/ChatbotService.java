@@ -25,8 +25,6 @@ import tools.jackson.databind.node.ArrayNode;
 @RequiredArgsConstructor
 public class ChatbotService {
 
-    static final String ORIGEN = "Chatbot";
-
     static final String INSTRUCCION = """
             Eres el asistente virtual del ERP de La Canasta Verde, una cadena de supermercados con sucursales en el
             área metropolitana de Medellín. La fecha de hoy es %s. Los valores monetarios están en pesos colombianos.
@@ -50,6 +48,7 @@ public class ChatbotService {
     private final ClienteLlm clienteLlm;
     private final RegistroIa registro;
     private final PeriodoResolver periodoResolver;
+    private final IaProperties properties;
     private final Clock clock;
 
     public ChatResponse responder(ChatRequest request) {
@@ -60,12 +59,12 @@ public class ChatbotService {
         try {
             ResultadoConversacion resultado = motor.conversar(
                     INSTRUCCION.formatted(periodoResolver.hoy()), contenidos, herramientas.todas());
-            registro.exito("CONSULTA_CHATBOT", ORIGEN, "pregunta=\"%s\" funciones=%s"
+            registro.exito(properties.chatbot().accion(), properties.chatbot().origen(), "pregunta=\"%s\" funciones=%s"
                     .formatted(request.mensaje(), resultado.herramientasUsadas()));
             return new ChatResponse(resultado.texto(), IaProperties.ETIQUETA, resultado.herramientasUsadas(),
                     clienteLlm.modelo(), LocalDateTime.now(clock));
         } catch (BusinessException e) {
-            registro.fallo("CONSULTA_CHATBOT", ORIGEN, "pregunta=\"%s\" error=%s"
+            registro.fallo(properties.chatbot().accion(), properties.chatbot().origen(), "pregunta=\"%s\" error=%s"
                     .formatted(request.mensaje(), e.getMessage()));
             throw e;
         }

@@ -24,10 +24,6 @@ import tools.jackson.databind.node.ObjectNode;
 @Component
 public class GeminiClienteLlm implements ClienteLlm {
 
-    private static final int MAXIMO_LOG = 300;
-    private static final int REINTENTOS = 2;
-    private static final Duration PAUSA_REINTENTO = Duration.ofSeconds(2);
-
     private final IaProperties.Gemini configuracion;
     private final ObjectMapper mapper;
     private final HttpClient http;
@@ -36,7 +32,7 @@ public class GeminiClienteLlm implements ClienteLlm {
         this.configuracion = properties.gemini();
         this.mapper = mapper;
         this.http = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
+                .connectTimeout(Duration.ofSeconds(configuracion.timeoutConexionSegundos()))
                 .build();
     }
 
@@ -55,14 +51,16 @@ public class GeminiClienteLlm implements ClienteLlm {
                 .build();
         try {
             HttpResponse<String> respuesta = http.send(peticion, HttpResponse.BodyHandlers.ofString());
-            for (int intento = 1; intento <= REINTENTOS && esTemporal(respuesta.statusCode()); intento++) {
+            int reintentos = configuracion.reintentos();
+            for (int intento = 1; intento <= reintentos && esTemporal(respuesta.statusCode()); intento++) {
                 // La capa gratuita a veces responde 503 (modelo saturado): se reintenta tras una pausa corta
-                log.warn("Gemini respondió HTTP {}; reintento {} de {}", respuesta.statusCode(), intento, REINTENTOS);
-                Thread.sleep(PAUSA_REINTENTO.multipliedBy(intento).toMillis());
+                log.warn("Gemini respondió HTTP {}; reintento {} de {}", respuesta.statusCode(), intento, reintentos);
+                Thread.sleep(Duration.ofSeconds(configuracion.pausaReintentoSegundos())
+                        .multipliedBy(intento).toMillis());
                 respuesta = http.send(peticion, HttpResponse.BodyHandlers.ofString());
             }
             int estado = respuesta.statusCode();
-            if (estado == 429) {
+            if (estado == configuracion.codigoLimite()) {
                 throw new IaNoDisponibleException(IaNoDisponibleException.MENSAJE
                         + ": se alcanzó el límite de solicitudes de la capa gratuita, intente de nuevo en un minuto");
             }
@@ -85,11 +83,12 @@ public class GeminiClienteLlm implements ClienteLlm {
         return configuracion.modelo();
     }
 
-    private static boolean esTemporal(int estado) {
-        return estado == 500 || estado == 503;
+    private boolean esTemporal(int estado) {
+        return configuracion.codigosReintento().contains(estado);
     }
 
     private String recortar(String texto) {
-        return texto == null || texto.length() <= MAXIMO_LOG ? texto : texto.substring(0, MAXIMO_LOG) + "...";
+        int maximo = configuracion.maximoLog();
+        return texto == null || texto.length() <= maximo ? texto : texto.substring(0, maximo) + "...";
     }
 }

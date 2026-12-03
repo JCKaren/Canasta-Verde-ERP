@@ -17,6 +17,7 @@ import co.edu.udea.canastaverde.application.ia.agente.AgenteInventario;
 import co.edu.udea.canastaverde.application.service.DashboardService;
 import co.edu.udea.canastaverde.application.service.InventarioService;
 import co.edu.udea.canastaverde.application.service.OrdenCompraService;
+import co.edu.udea.canastaverde.domain.config.IaProperties;
 import co.edu.udea.canastaverde.domain.entity.enums.EstadoOrden;
 import co.edu.udea.canastaverde.domain.exception.BusinessRuleException;
 import co.edu.udea.canastaverde.domain.repository.CategoriaRepository;
@@ -40,8 +41,6 @@ import tools.jackson.databind.JsonNode;
 @RequiredArgsConstructor
 public class HerramientasChatbot {
 
-    private static final int MAXIMO_RESULTADOS = 40;
-
     private final DashboardService dashboardService;
     private final InventarioService inventarioService;
     private final OrdenCompraService ordenCompraService;
@@ -49,6 +48,7 @@ public class HerramientasChatbot {
     private final CategoriaRepository categoriaRepository;
     private final AgenteComercial agenteComercial;
     private final AgenteInventario agenteInventario;
+    private final IaProperties properties;
 
     public List<Herramienta> todas() {
         return List.of(
@@ -152,7 +152,7 @@ public class HerramientasChatbot {
                 : null;
         PaginaResponse<OrdenCompraResponse> pagina = ordenCompraService.buscar(estado, null,
                 id(argumentos, "sucursalId"),
-                PageRequest.of(0, MAXIMO_RESULTADOS, Sort.by(Sort.Direction.DESC, "fechaCreacion")));
+                PageRequest.of(0, properties.chatbot().maximoResultados(), Sort.by(Sort.Direction.DESC, "fechaCreacion")));
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("totalOrdenes", pagina.totalElementos());
         datos.put("mostradas", pagina.contenido().size());
@@ -175,7 +175,7 @@ public class HerramientasChatbot {
     private Map<String, Object> limitar(List<InventarioResponse> inventario) {
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("totalRegistros", inventario.size());
-        datos.put("registros", inventario.stream().limit(MAXIMO_RESULTADOS).toList());
+        datos.put("registros", inventario.stream().limit(properties.chatbot().maximoResultados()).toList());
         return datos;
     }
 
@@ -201,18 +201,19 @@ public class HerramientasChatbot {
                 "categoriaId", entero("Id de la categoría (opcional)"));
     }
 
-    static LocalDate fecha(JsonNode argumentos, String campo) {
+    LocalDate fecha(JsonNode argumentos, String campo) {
         if (!argumentos.hasNonNull(campo) || argumentos.get(campo).asString().isBlank()) {
             return null;
         }
         try {
             return LocalDate.parse(argumentos.get(campo).asString());
         } catch (DateTimeParseException e) {
-            throw new BusinessRuleException("La fecha '%s' no tiene el formato AAAA-MM-DD".formatted(argumentos.get(campo).asString()));
+            throw new BusinessRuleException(properties.chatbot().mensaje().fechaInvalida()
+                    .formatted(argumentos.get(campo).asString()));
         }
     }
 
-    static Long id(JsonNode argumentos, String campo) {
+    Long id(JsonNode argumentos, String campo) {
         if (!argumentos.hasNonNull(campo)) {
             return null;
         }
@@ -223,13 +224,14 @@ public class HerramientasChatbot {
         try {
             return Long.valueOf(valor.asString().trim());
         } catch (NumberFormatException e) {
-            throw new BusinessRuleException("El valor '%s' de %s no es un id válido".formatted(valor.asString(), campo));
+            throw new BusinessRuleException(properties.chatbot().mensaje().idInvalido()
+                    .formatted(valor.asString(), campo));
         }
     }
 
-    private static String textoObligatorio(JsonNode argumentos, String campo) {
+    private String textoObligatorio(JsonNode argumentos, String campo) {
         if (!argumentos.hasNonNull(campo) || argumentos.get(campo).asString().isBlank()) {
-            throw new BusinessRuleException("Falta el parámetro '" + campo + "'");
+            throw new BusinessRuleException(properties.chatbot().mensaje().parametroFaltante().formatted(campo));
         }
         return argumentos.get(campo).asString().trim();
     }

@@ -20,14 +20,20 @@ import tools.jackson.databind.node.ObjectNode;
 class MotorConversacionalTest {
 
     private final ObjectMapper mapper = JsonMapper.builder().build();
+    private final IaProperties properties = new IaProperties(
+            new IaProperties.Gemini("clave", "modelo-prueba", "http://localhost", 5, 10, 2, 2, 300,
+                    List.of(500, 503), 429),
+            3,
+            new IaProperties.Respuesta("No dispongo de información suficiente para responder en este momento.",
+                    "La función '%s' no existe", "No fue posible ejecutar la consulta '%s'"),
+            null, null);
     private ClienteFalso cliente;
     private MotorConversacional motor;
 
     @BeforeEach
     void configurar() {
         cliente = new ClienteFalso();
-        motor = new MotorConversacional(cliente, mapper,
-                new IaProperties(new IaProperties.Gemini("clave", "modelo-prueba", "http://localhost", 5), 3));
+        motor = new MotorConversacional(cliente, mapper, properties);
     }
 
     @Test
@@ -95,7 +101,7 @@ class MotorConversacionalTest {
 
         ResultadoConversacion resultado = motor.conversar("instruccion", historial("x"), List.of());
 
-        assertThat(resultado.texto()).isEqualTo(MotorConversacional.SIN_RESPUESTA);
+        assertThat(resultado.texto()).isEqualTo(properties.respuesta().sinInformacion());
     }
 
     @Test
@@ -109,7 +115,7 @@ class MotorConversacionalTest {
         ResultadoConversacion resultado = motor.conversar("instruccion", historial("x"), List.of(eco));
 
         assertThat(cliente.solicitudes).hasSize(3);
-        assertThat(resultado.texto()).isEqualTo(MotorConversacional.SIN_RESPUESTA);
+        assertThat(resultado.texto()).isEqualTo(properties.respuesta().sinInformacion());
     }
 
     @Test

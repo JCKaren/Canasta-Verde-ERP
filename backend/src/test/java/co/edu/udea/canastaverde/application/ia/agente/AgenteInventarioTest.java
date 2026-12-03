@@ -25,6 +25,7 @@ import co.edu.udea.canastaverde.application.service.InventarioService;
 import co.edu.udea.canastaverde.application.service.OrdenCompraService;
 import co.edu.udea.canastaverde.application.support.PeriodoResolver;
 import co.edu.udea.canastaverde.domain.config.BusinessProperties;
+import co.edu.udea.canastaverde.domain.config.IaProperties;
 import co.edu.udea.canastaverde.domain.entity.Producto;
 import co.edu.udea.canastaverde.domain.entity.Proveedor;
 import co.edu.udea.canastaverde.domain.exception.IaNoDisponibleException;
@@ -59,6 +60,12 @@ class AgenteInventarioTest {
             new BusinessProperties.Reposicion(2),
             new BusinessProperties.Dashboard(10, 31, 120),
             new BusinessProperties.Auditoria(900));
+    private static final IaProperties IA_PROPIEDADES = new IaProperties(null, 6, null, null,
+            new IaProperties.Agentes(
+                    new IaProperties.Agentes.Inventario("Agente analista de inventario", "ANALISIS_INVENTARIO",
+                            "GENERAR_BORRADORES_OC", 35, 35, 75, 35, 1.2, 15, 100, 30, 25, 20, 10, 0),
+                    new IaProperties.Agentes.Comercial("Agente analista comercial", "ANALISIS_COMERCIAL",
+                            "CONSULTA_ENTRE_AGENTES", BigDecimal.valueOf(15), 8)));
 
     @Mock
     private InventarioService inventarioService;
@@ -87,34 +94,34 @@ class AgenteInventarioTest {
     void configurar() {
         agente = new AgenteInventario(inventarioService, productoRepository, ordenCompraService, bajaRotacion,
                 agenteComercial, sucursalAccessPolicy, periodoResolver, motor, clienteLlm, registro, PROPIEDADES,
-                JsonMapper.builder().build(),
+                IA_PROPIEDADES, JsonMapper.builder().build(),
                 Clock.fixed(Instant.parse("2026-12-02T15:00:00Z"), ZoneId.of("America/Bogota")));
     }
 
     @Test
     void elPuntajeCombinaAgotamientoDeficitYTendencia() {
-        assertThat(AgenteInventario.puntaje(0, 10, Tendencia.CRECIENTE)).isEqualTo(100);
-        assertThat(AgenteInventario.puntaje(0, 10, Tendencia.ESTABLE)).isEqualTo(90);
-        assertThat(AgenteInventario.puntaje(5, 10, Tendencia.CRECIENTE)).isEqualTo(48);
-        assertThat(AgenteInventario.puntaje(8, 10, Tendencia.DECRECIENTE)).isEqualTo(17);
-        assertThat(AgenteInventario.puntaje(0, 10, null)).isEqualTo(70);
+        assertThat(agente.puntaje(0, 10, Tendencia.CRECIENTE)).isEqualTo(100);
+        assertThat(agente.puntaje(0, 10, Tendencia.ESTABLE)).isEqualTo(90);
+        assertThat(agente.puntaje(5, 10, Tendencia.CRECIENTE)).isEqualTo(48);
+        assertThat(agente.puntaje(8, 10, Tendencia.DECRECIENTE)).isEqualTo(17);
+        assertThat(agente.puntaje(0, 10, null)).isEqualTo(70);
     }
 
     @Test
     void asignaLaPrioridadSegunLosUmbrales() {
-        assertThat(AgenteInventario.prioridad(75)).isEqualTo(Prioridad.ALTA);
-        assertThat(AgenteInventario.prioridad(74)).isEqualTo(Prioridad.MEDIA);
-        assertThat(AgenteInventario.prioridad(35)).isEqualTo(Prioridad.MEDIA);
-        assertThat(AgenteInventario.prioridad(34)).isEqualTo(Prioridad.BAJA);
+        assertThat(agente.prioridad(75)).isEqualTo(Prioridad.ALTA);
+        assertThat(agente.prioridad(74)).isEqualTo(Prioridad.MEDIA);
+        assertThat(agente.prioridad(35)).isEqualTo(Prioridad.MEDIA);
+        assertThat(agente.prioridad(34)).isEqualTo(Prioridad.BAJA);
     }
 
     @Test
     void ajustaLaCantidadSugeridaSegunLaTendencia() {
         // Regla base del ERP: stock mínimo x factor - stock actual = 10 x 2 - 4 = 16
-        assertThat(AgenteInventario.cantidadSugerida(4, 10, 2, Tendencia.ESTABLE)).isEqualTo(16);
-        assertThat(AgenteInventario.cantidadSugerida(4, 10, 2, Tendencia.CRECIENTE)).isEqualTo(20);
-        assertThat(AgenteInventario.cantidadSugerida(4, 10, 2, Tendencia.DECRECIENTE)).isEqualTo(6);
-        assertThat(AgenteInventario.cantidadSugerida(4, 10, 2, null)).isEqualTo(6);
+        assertThat(agente.cantidadSugerida(4, 10, 2, Tendencia.ESTABLE)).isEqualTo(16);
+        assertThat(agente.cantidadSugerida(4, 10, 2, Tendencia.CRECIENTE)).isEqualTo(20);
+        assertThat(agente.cantidadSugerida(4, 10, 2, Tendencia.DECRECIENTE)).isEqualTo(6);
+        assertThat(agente.cantidadSugerida(4, 10, 2, null)).isEqualTo(6);
     }
 
     @Test
@@ -139,7 +146,8 @@ class AgenteInventarioTest {
         assertThat(recomendaciones.getFirst().cantidadSugerida()).isEqualTo(18);
         assertThat(recomendaciones.getFirst().motivo()).contains("alza");
         assertThat(recomendaciones.getFirst().proveedor()).isEqualTo("Distribuidora Andina");
-        assertThat(priorizacion.interaccion().agenteConsultado()).isEqualTo(AgenteComercial.NOMBRE);
+        assertThat(priorizacion.interaccion().agenteConsultado())
+                .isEqualTo(IA_PROPIEDADES.agentes().comercial().nombre());
         assertThat(priorizacion.interaccion().productosEnAlza()).isEqualTo(1);
         assertThat(priorizacion.interaccion().productosEnBaja()).isEqualTo(1);
     }
@@ -161,7 +169,8 @@ class AgenteInventarioTest {
         assertThat(respuesta.analisis().texto()).startsWith(IaNoDisponibleException.MENSAJE);
         assertThat(respuesta.productosBajaRotacion()).hasSize(1);
         assertThat(respuesta.criterios()).isNotEmpty();
-        verify(registro).exito(eq("ANALISIS_INVENTARIO"), eq(AgenteInventario.NOMBRE), anyString());
+        verify(registro).exito(eq(IA_PROPIEDADES.agentes().inventario().accionAnalisis()),
+                eq(IA_PROPIEDADES.agentes().inventario().nombre()), anyString());
     }
 
     private static InventarioResponse inventario(Long id, Long productoId, String nombre, int stock, int minimo) {

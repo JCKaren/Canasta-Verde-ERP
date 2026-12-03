@@ -15,6 +15,7 @@ import co.edu.udea.canastaverde.application.kpi.Porcentajes;
 import co.edu.udea.canastaverde.application.support.Periodo;
 import co.edu.udea.canastaverde.application.support.PeriodoResolver;
 import co.edu.udea.canastaverde.domain.config.BusinessProperties;
+import co.edu.udea.canastaverde.domain.config.IaProperties;
 import co.edu.udea.canastaverde.domain.exception.BusinessException;
 import co.edu.udea.canastaverde.domain.exception.IaNoDisponibleException;
 import co.edu.udea.canastaverde.domain.repository.VentaConfirmadaRepository;
@@ -54,12 +55,6 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class AgenteComercial {
 
-    public static final String NOMBRE = "Agente analista comercial";
-
-    /** Variación porcentual de unidades a partir de la cual un producto se considera en alza o en baja. */
-    static final BigDecimal UMBRAL_TENDENCIA = BigDecimal.valueOf(15);
-    private static final int MAXIMO_LISTADO = 8;
-
     static final String INSTRUCCION = """
             Eres el Agente Analista Comercial del ERP de La Canasta Verde, una cadena de supermercados de Medellín.
             Recibes en JSON indicadores de ventas calculados por el sistema a partir de la base de datos.
@@ -81,6 +76,7 @@ public class AgenteComercial {
     private final ClienteLlm clienteLlm;
     private final RegistroIa registro;
     private final BusinessProperties properties;
+    private final IaProperties iaProperties;
     private final ObjectMapper mapper;
     private final Clock clock;
 
@@ -101,12 +97,12 @@ public class AgenteComercial {
             List<TendenciaProducto> enAlza = tendencias.stream()
                     .filter(t -> t.tendencia() == Tendencia.CRECIENTE || t.tendencia() == Tendencia.NUEVO)
                     .sorted(Comparator.comparingLong(AgenteComercial::diferencia).reversed())
-                    .limit(MAXIMO_LISTADO)
+                    .limit(iaProperties.agentes().comercial().maximoListado())
                     .toList();
             List<TendenciaProducto> enBaja = tendencias.stream()
                     .filter(t -> t.tendencia() == Tendencia.DECRECIENTE || t.tendencia() == Tendencia.SIN_VENTAS)
                     .sorted(Comparator.comparingLong(AgenteComercial::diferencia))
-                    .limit(MAXIMO_LISTADO)
+                    .limit(iaProperties.agentes().comercial().maximoListado())
                     .toList();
             List<String> criterios = criterios();
 
@@ -122,14 +118,16 @@ public class AgenteComercial {
             datos.put("criterios", criterios);
             AnalisisIa analisis = interpretar(datos);
 
-            registro.exito("ANALISIS_COMERCIAL", NOMBRE, "periodo=%s..%s sucursal=%s enAlza=%d enBaja=%d ia=%s"
+            IaProperties.Agentes.Comercial config = iaProperties.agentes().comercial();
+            registro.exito(config.accionAnalisis(), config.nombre(), "periodo=%s..%s sucursal=%s enAlza=%d enBaja=%d ia=%s"
                     .formatted(periodo.desde(), periodo.hasta(), sucursalId == null ? "todas" : sucursalId,
                             enAlza.size(), enBaja.size(), analisis.iaDisponible() ? "si" : "no"));
-            return new AnalisisComercialResponse(NOMBRE, periodo.desde(), periodo.hasta(), anterior.desde(),
+            return new AnalisisComercialResponse(config.nombre(), periodo.desde(), periodo.hasta(), anterior.desde(),
                     anterior.hasta(), sucursalId, resumen, sucursales, categorias, enAlza, enBaja, criterios,
                     analisis, LocalDateTime.now(clock));
         } catch (BusinessException e) {
-            registro.fallo("ANALISIS_COMERCIAL", NOMBRE, e.getMessage());
+            IaProperties.Agentes.Comercial config = iaProperties.agentes().comercial();
+            registro.fallo(config.accionAnalisis(), config.nombre(), e.getMessage());
             throw e;
         }
     }
@@ -142,7 +140,8 @@ public class AgenteComercial {
         LocalDate hoy = periodoResolver.hoy();
         Periodo periodo = new Periodo(hoy.minusDays(properties.rotacion().ventanaDias() - 1L), hoy);
         List<TendenciaProducto> tendencias = tendencias(periodo, anterior(periodo), sucursalId);
-        registro.exito("CONSULTA_ENTRE_AGENTES", NOMBRE,
+        IaProperties.Agentes.Comercial config = iaProperties.agentes().comercial();
+        registro.exito(config.accionConsultaEntreAgentes(), config.nombre(),
                 "Tendencias entregadas al agente de inventario: periodo=%s..%s sucursal=%s productos=%d"
                         .formatted(periodo.desde(), periodo.hasta(), sucursalId == null ? "todas" : sucursalId,
                                 tendencias.size()));
@@ -164,18 +163,19 @@ public class AgenteComercial {
         }
     }
 
-    static Tendencia clasificar(long unidades, long unidadesAnterior) {
+    Tendencia clasificar(long unidades, long unidadesAnterior) {
         if (unidadesAnterior == 0) {
             return unidades > 0 ? Tendencia.NUEVO : Tendencia.ESTABLE;
         }
         if (unidades == 0) {
             return Tendencia.SIN_VENTAS;
         }
+        BigDecimal umbral = iaProperties.agentes().comercial().umbralTendencia();
         BigDecimal variacion = Porcentajes.variacion(BigDecimal.valueOf(unidades), BigDecimal.valueOf(unidadesAnterior));
-        if (variacion.compareTo(UMBRAL_TENDENCIA) >= 0) {
+        if (variacion.compareTo(umbral) >= 0) {
             return Tendencia.CRECIENTE;
         }
-        if (variacion.compareTo(UMBRAL_TENDENCIA.negate()) <= 0) {
+        if (variacion.compareTo(umbral.negate()) <= 0) {
             return Tendencia.DECRECIENTE;
         }
         return Tendencia.ESTABLE;
@@ -242,11 +242,12 @@ public class AgenteComercial {
     }
 
     private List<String> criterios() {
+        BigDecimal umbral = iaProperties.agentes().comercial().umbralTendencia();
         return List.of(
                 "Las cifras salen de las ventas CONFIRMADAS (vista v_venta_confirmada), la misma fuente del dashboard.",
                 "Cada producto se compara con el periodo anterior de igual duración.",
                 "Tendencia en alza: unidades +%s %% o más; en baja: -%s %% o menos; NUEVO si no vendió antes."
-                        .formatted(UMBRAL_TENDENCIA, UMBRAL_TENDENCIA),
+                        .formatted(umbral, umbral),
                 "Margen bruto = (ventas - costo de lo vendido) / ventas x 100; ticket promedio = ventas / número de ventas.");
     }
 

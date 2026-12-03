@@ -25,6 +25,7 @@ import co.edu.udea.canastaverde.application.service.OrdenCompraService;
 import co.edu.udea.canastaverde.application.support.PeriodoResolver;
 import co.edu.udea.canastaverde.application.support.Recursos;
 import co.edu.udea.canastaverde.domain.config.BusinessProperties;
+import co.edu.udea.canastaverde.domain.config.IaProperties;
 import co.edu.udea.canastaverde.domain.entity.Producto;
 import co.edu.udea.canastaverde.domain.exception.BusinessException;
 import co.edu.udea.canastaverde.domain.exception.IaNoDisponibleException;
@@ -64,15 +65,6 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class AgenteInventario {
 
-    public static final String NOMBRE = "Agente analista de inventario";
-
-    static final int PESO_AGOTADO = 35;
-    static final int PESO_DEFICIT = 35;
-    static final int UMBRAL_ALTA = 75;
-    static final int UMBRAL_MEDIA = 35;
-    static final double AJUSTE_ALZA = 1.2;
-    private static final int MAXIMO_PARA_IA = 15;
-
     static final String INSTRUCCION = """
             Eres el Agente Analista de Inventario del ERP de La Canasta Verde, una cadena de supermercados de Medellín.
             Recibes en JSON: las recomendaciones de reposición ya priorizadas por el sistema (puntaje, prioridad,
@@ -100,6 +92,7 @@ public class AgenteInventario {
     private final ClienteLlm clienteLlm;
     private final RegistroIa registro;
     private final BusinessProperties properties;
+    private final IaProperties iaProperties;
     private final ObjectMapper mapper;
     private final Clock clock;
 
@@ -112,15 +105,17 @@ public class AgenteInventario {
             AnalisisIa analisis = interpretar(priorizacion, lentos, criterios);
 
             long altas = priorizacion.recomendaciones().stream().filter(r -> r.prioridad() == Prioridad.ALTA).count();
-            registro.exito("ANALISIS_INVENTARIO", NOMBRE,
+            IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
+            registro.exito(config.accionAnalisis(), config.nombre(),
                     "sucursal=%s recomendaciones=%d prioridadAlta=%d bajaRotacion=%d ia=%s".formatted(
                             texto(priorizacion.sucursalId()), priorizacion.recomendaciones().size(), altas,
                             lentos.size(), analisis.iaDisponible() ? "si" : "no"));
-            return new AnalisisInventarioResponse(NOMBRE, priorizacion.sucursalId(), parametros.categoriaId(),
+            return new AnalisisInventarioResponse(config.nombre(), priorizacion.sucursalId(), parametros.categoriaId(),
                     criterios, priorizacion.recomendaciones(), lentos, priorizacion.interaccion(), analisis,
                     LocalDateTime.now(clock));
         } catch (BusinessException e) {
-            registro.fallo("ANALISIS_INVENTARIO", NOMBRE, e.getMessage());
+            IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
+            registro.fallo(config.accionAnalisis(), config.nombre(), e.getMessage());
             throw e;
         }
     }
@@ -146,7 +141,7 @@ public class AgenteInventario {
                 .toList();
 
         InteraccionAgentes interaccion = new InteraccionAgentes(
-                AgenteComercial.NOMBRE,
+                iaProperties.agentes().comercial().nombre(),
                 "Tendencia de unidades vendidas por producto: últimos %d días frente a los %d anteriores"
                         .formatted(properties.rotacion().ventanaDias(), properties.rotacion().ventanaDias()),
                 consulta.fechaInicio(), consulta.fechaFin(), consulta.tendencias().size(),
@@ -177,42 +172,46 @@ public class AgenteInventario {
                     .map(grupo -> ordenCompraService.crearDesdeAgente(new OrdenCompraRequest(
                             grupo.getKey().get(0), grupo.getKey().get(1), null, grupo.getValue())))
                     .toList();
-            registro.exito("GENERAR_BORRADORES_OC", NOMBRE, "ordenes=%s estado=PENDIENTE (requieren aprobación)"
+            IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
+            registro.exito(config.accionBorradores(), config.nombre(), "ordenes=%s estado=PENDIENTE (requieren aprobación)"
                     .formatted(ordenes.stream().map(o -> String.valueOf(o.id())).collect(Collectors.joining(","))));
             return ordenes;
         } catch (BusinessException e) {
-            registro.fallo("GENERAR_BORRADORES_OC", NOMBRE, e.getMessage());
+            IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
+            registro.fallo(config.accionBorradores(), config.nombre(), e.getMessage());
             throw e;
         }
     }
 
-    static int puntaje(int stockActual, int stockMinimo, Tendencia tendencia) {
-        int puntos = stockActual <= 0 ? PESO_AGOTADO : 0;
+    int puntaje(int stockActual, int stockMinimo, Tendencia tendencia) {
+        IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
+        int puntos = stockActual <= 0 ? config.pesoAgotado() : 0;
         if (stockMinimo > 0) {
             double deficit = Math.max(0, stockMinimo - stockActual) / (double) stockMinimo;
-            puntos += (int) Math.round(Math.min(deficit, 1) * PESO_DEFICIT);
+            puntos += (int) Math.round(Math.min(deficit, 1) * config.pesoDeficit());
         }
         puntos += switch (tendencia == null ? Tendencia.SIN_VENTAS : tendencia) {
-            case CRECIENTE -> 30;
-            case NUEVO -> 25;
-            case ESTABLE -> 20;
-            case DECRECIENTE -> 10;
-            case SIN_VENTAS -> 0;
+            case CRECIENTE -> config.tendenciaCreciente();
+            case NUEVO -> config.tendenciaNuevo();
+            case ESTABLE -> config.tendenciaEstable();
+            case DECRECIENTE -> config.tendenciaDecreciente();
+            case SIN_VENTAS -> config.tendenciaSinVentas();
         };
-        return Math.min(puntos, 100);
+        return Math.min(puntos, config.puntajeMaximo());
     }
 
-    static Prioridad prioridad(int puntaje) {
-        if (puntaje >= UMBRAL_ALTA) {
+    Prioridad prioridad(int puntaje) {
+        IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
+        if (puntaje >= config.umbralAlta()) {
             return Prioridad.ALTA;
         }
-        return puntaje >= UMBRAL_MEDIA ? Prioridad.MEDIA : Prioridad.BAJA;
+        return puntaje >= config.umbralMedia() ? Prioridad.MEDIA : Prioridad.BAJA;
     }
 
-    static int cantidadSugerida(int stockActual, int stockMinimo, int factor, Tendencia tendencia) {
+    int cantidadSugerida(int stockActual, int stockMinimo, int factor, Tendencia tendencia) {
         int base = Math.max(stockMinimo * factor - stockActual, 1);
         if (tendencia == Tendencia.CRECIENTE || tendencia == Tendencia.NUEVO) {
-            return (int) Math.ceil(base * AJUSTE_ALZA);
+            return (int) Math.ceil(base * iaProperties.agentes().inventario().ajusteAlza());
         }
         if (tendencia == null || tendencia == Tendencia.DECRECIENTE || tendencia == Tendencia.SIN_VENTAS) {
             return Math.max(stockMinimo - stockActual, 1);
@@ -283,7 +282,8 @@ public class AgenteInventario {
         datos.put("productosAgotados", recomendaciones.stream().filter(r -> r.stockActual() <= 0).count());
         datos.put("porPrioridad", recomendaciones.stream()
                 .collect(Collectors.groupingBy(RecomendacionReposicion::prioridad, Collectors.counting())));
-        datos.put("recomendacionesPrincipales", recomendaciones.stream().limit(MAXIMO_PARA_IA).toList());
+        datos.put("recomendacionesPrincipales", recomendaciones.stream()
+                .limit(iaProperties.agentes().inventario().maximoParaIa()).toList());
         datos.put("criterios", criterios);
         datos.put("productosBajaRotacion", lentos);
         datos.put("informacionDelAgenteComercial", priorizacion.interaccion());
@@ -299,16 +299,21 @@ public class AgenteInventario {
     private List<String> criterios() {
         int factor = properties.reposicion().factorStockMinimo();
         int ventana = properties.rotacion().ventanaDias();
+        IaProperties.Agentes.Inventario config = iaProperties.agentes().inventario();
         return List.of(
                 "Se evalúan los productos cuyo stock actual está por debajo del stock mínimo de su sucursal.",
-                "Puntaje (0-100) = agotado (%d) + déficit frente al mínimo (hasta %d) + tendencia de ventas (hasta 30)."
-                        .formatted(PESO_AGOTADO, PESO_DEFICIT),
-                "Tendencia entregada por el agente comercial: unidades de los últimos %d días frente a los %d anteriores; alza = 30, nuevo = 25, estable = 20, baja = 10, sin ventas = 0."
-                        .formatted(ventana, ventana),
+                "Puntaje (0-%d) = agotado (%d) + déficit frente al mínimo (hasta %d) + tendencia de ventas (hasta %d)."
+                        .formatted(config.puntajeMaximo(), config.pesoAgotado(), config.pesoDeficit(),
+                                config.tendenciaCreciente()),
+                ("Tendencia entregada por el agente comercial: unidades de los últimos %d días frente a los %d "
+                        + "anteriores; alza = %d, nuevo = %d, estable = %d, baja = %d, sin ventas = %d.")
+                        .formatted(ventana, ventana, config.tendenciaCreciente(), config.tendenciaNuevo(),
+                                config.tendenciaEstable(), config.tendenciaDecreciente(), config.tendenciaSinVentas()),
                 "Prioridad ALTA con %d puntos o más, MEDIA con %d o más y BAJA por debajo."
-                        .formatted(UMBRAL_ALTA, UMBRAL_MEDIA),
-                "Cantidad sugerida = stock mínimo x %d - stock actual; +20 %% si las ventas van en alza; solo hasta el mínimo si van en baja o no hay ventas."
-                        .formatted(factor),
+                        .formatted(config.umbralAlta(), config.umbralMedia()),
+                ("Cantidad sugerida = stock mínimo x %d - stock actual; +%.0f %% si las ventas van en alza; "
+                        + "solo hasta el mínimo si van en baja o no hay ventas.")
+                        .formatted(factor, (config.ajusteAlza() - 1) * 100),
                 "Los productos de baja rotación (KPI-4: menos de %d unidades en %d días) se listan como candidatos a promoción, no a compra."
                         .formatted(properties.rotacion().umbralUnidades(), ventana),
                 "Las recomendaciones no compran nada: se convierten en órdenes PENDIENTES que una persona debe aprobar.");
