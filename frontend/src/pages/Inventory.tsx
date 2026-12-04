@@ -13,7 +13,7 @@ import { useApi, useDebounced, useSucursales } from "../hooks/useApi";
 import type { InventarioResponse } from "../types";
 import { downloadCsv } from "../utils/csv";
 import { dateTime, number, today } from "../utils/format";
-import { hasErrors, isInteger, type Errors } from "../utils/validation";
+import { hasErrors, isInteger, type Errors, mensajeDeError } from "../utils/validation";
 
 function estadoDe(item: InventarioResponse) {
   if (item.agotado) return { value: "AGOTADO", label: "Agotado", bar: "out" };
@@ -236,7 +236,7 @@ function StockMinimoModal({ item, onClose, onSaved }: Readonly<{ item: Inventari
       toast.success("Stock mínimo actualizado");
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No fue posible guardar");
+      setError(mensajeDeError(err, "No fue posible guardar"));
     } finally {
       setSaving(false);
     }
@@ -299,7 +299,7 @@ function RegistrarModal({ open, onClose, onSaved }: Readonly<{ open: boolean; on
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible registrar");
+      setFormError(mensajeDeError(err, "No fue posible registrar"));
     } finally {
       setSaving(false);
     }

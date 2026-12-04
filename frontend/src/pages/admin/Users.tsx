@@ -10,7 +10,7 @@ import type { Rol, UsuarioResponse } from "../../types";
 import { initials } from "../../utils/format";
 import { ROL_LABEL } from "../../utils/labels";
 import { restringidoASucursal } from "../../utils/permissions";
-import { hasErrors, isEmail, isPassword, type Errors } from "../../utils/validation";
+import { hasErrors, isPassword, type Errors, mensajeDeError, errorCorreo } from "../../utils/validation";
 
 export default function UsersPage() {
   const toast = useToast();
@@ -57,10 +57,22 @@ export default function UsersPage() {
   );
 }
 
+type UsuarioForm = { nombre: string; email: string; password: string; rol: Rol; sucursalId: string };
+
+function validarUsuario(form: UsuarioForm, necesitaSucursal: boolean): Errors {
+  const next: Errors = {};
+  const correo = errorCorreo(form.email);
+  if (!form.nombre.trim()) next.nombre = "El nombre es obligatorio";
+  if (correo) next.email = correo;
+  if (!isPassword(form.password)) next.password = "Entre 8 y 72 caracteres, con letras y números";
+  if (necesitaSucursal && !form.sucursalId) next.sucursalId = "La sucursal es obligatoria para este rol";
+  return next;
+}
+
 function UserModal({ open, onClose, onSaved }: Readonly<{ open: boolean; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const sucursales = useSucursales(true);
-  const [form, setForm] = useState({ nombre: "", email: "", password: "", rol: "CAJERO" as Rol, sucursalId: "" });
+  const [form, setForm] = useState<UsuarioForm>({ nombre: "", email: "", password: "", rol: "CAJERO", sucursalId: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -75,12 +87,7 @@ function UserModal({ open, onClose, onSaved }: Readonly<{ open: boolean; onClose
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const next: Errors = {};
-    if (!form.nombre.trim()) next.nombre = "El nombre es obligatorio";
-    if (!form.email.trim()) next.email = "El correo es obligatorio";
-    else if (!isEmail(form.email.trim())) next.email = "El correo no tiene un formato válido";
-    if (!isPassword(form.password)) next.password = "Entre 8 y 72 caracteres, con letras y números";
-    if (necesitaSucursal && !form.sucursalId) next.sucursalId = "La sucursal es obligatoria para este rol";
+    const next = validarUsuario(form, necesitaSucursal);
     setErrors(next);
     if (hasErrors(next)) return;
     setSaving(true);
@@ -97,7 +104,7 @@ function UserModal({ open, onClose, onSaved }: Readonly<{ open: boolean; onClose
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible crear el usuario");
+      setFormError(mensajeDeError(err, "No fue posible crear el usuario"));
     } finally {
       setSaving(false);
     }

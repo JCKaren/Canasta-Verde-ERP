@@ -17,17 +17,18 @@ import {
   IconAction,
   Modal,
   PageHeader,
-  Pagination,
+  PaginacionDe,
   StatusBadge,
   Tabs,
 } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useApi, useSucursales } from "../hooks/useApi";
-import type { EstadoOrden, OrdenCompraResponse, OrigenOrden } from "../types";
+import type { EstadoOrden, OrdenCompraResponse, OrigenOrden, ProductoResponse, SucursalResponse, UsuarioResponse } from "../types";
 import { addDays, dateTime, money, number, shortDate, toIsoDate, today } from "../utils/format";
 import { ESTADO_ORDEN_LABEL, ORIGEN_ORDEN_LABEL } from "../utils/labels";
-import { hasErrors, isInteger, type Errors } from "../utils/validation";
+import type { Permiso } from "../utils/permissions";
+import { hasErrors, isInteger, type Errors, mensajeDeError } from "../utils/validation";
 
 const PAGE_SIZE = 20;
 const ESTADOS: EstadoOrden[] = ["PENDIENTE", "APROBADA", "RECIBIDA", "CANCELADA"];
@@ -123,7 +124,7 @@ export default function Orders() {
             </table>
           </div>
         </AsyncContent>
-        {list.data && <Pagination page={list.data.pagina} size={list.data.tamano} total={list.data.totalElementos} totalPages={list.data.totalPaginas} onChange={setPage} />}
+        <PaginacionDe pagina={list.data} onChange={setPage} />
       </Card>
 
       <OrderDetail id={selectedId} onClose={() => openDetail(null)} onChanged={refresh} />
@@ -196,9 +197,13 @@ function OrderDetail({ id, onClose, onChanged }: Readonly<{ id: number | null; o
     }
   }
 
-  const puedeAprobar = orden?.estado === "PENDIENTE" && can("aprobarOrdenes");
-  const puedeRecibir = orden?.estado === "APROBADA" && can("recibirOrdenes");
-  const puedeCancelar = (orden?.estado === "PENDIENTE" || orden?.estado === "APROBADA") && can("abastecimiento");
+  function elegir(siguiente: Accion) {
+    if (siguiente === "recibir") setFechaRecepcion(today());
+    setAccion(siguiente);
+  }
+
+  const disponibles = orden ? accionesPermitidas(orden.estado, can) : [];
+  const dialogo = ACCIONES[accion ?? "cancelar"];
 
   return (
     <>
@@ -206,18 +211,60 @@ function OrderDetail({ id, onClose, onChanged }: Readonly<{ id: number | null; o
         open={id != null}
         onClose={onClose}
         title={`Orden de compra OC-${id ?? ""}`}
-        footer={
-          orden && (puedeAprobar || puedeRecibir || puedeCancelar) ? (
-            <>
-              {puedeCancelar && <Button variant="danger" onClick={() => setAccion("cancelar")}><XCircle size={16} /> Cancelar</Button>}
-              {puedeAprobar && <Button onClick={() => setAccion("aprobar")}><Check size={16} /> Aprobar</Button>}
-              {puedeRecibir && <Button onClick={() => { setFechaRecepcion(today()); setAccion("recibir"); }}><PackageCheck size={16} /> Recibir</Button>}
-            </>
-          ) : undefined
-        }
+        footer={disponibles.length ? <BotonesAccion acciones={disponibles} onElegir={elegir} /> : undefined}
       >
         <AsyncContent loading={detail.loading} error={detail.error} onRetry={detail.reload}>
-          {orden && (
+          {orden && <DetalleOrden orden={orden} />}
+        </AsyncContent>
+      </Drawer>
+
+      <ConfirmDialog
+        open={accion != null}
+        onClose={() => setAccion(null)}
+        onConfirm={ejecutar}
+        loading={working}
+        danger={accion === "cancelar"}
+        title={dialogo.titulo}
+        confirmLabel={dialogo.confirmar}
+        message={<MensajeAccion accion={accion} orden={orden} fechaRecepcion={fechaRecepcion} onFecha={setFechaRecepcion} />}
+      />
+    </>
+  );
+}
+
+function accionesPermitidas(estado: EstadoOrden, can: (permiso: Permiso) => boolean): Accion[] {
+  const abierta = estado === "PENDIENTE" || estado === "APROBADA";
+  const permitidas: Accion[] = [];
+  if (abierta && can("abastecimiento")) permitidas.push("cancelar");
+  if (estado === "PENDIENTE" && can("aprobarOrdenes")) permitidas.push("aprobar");
+  if (estado === "APROBADA" && can("recibirOrdenes")) permitidas.push("recibir");
+  return permitidas;
+}
+
+const BOTON_ACCION: Record<Accion, { texto: string; icono: typeof Check; variante?: "danger" }> = {
+  cancelar: { texto: "Cancelar", icono: XCircle, variante: "danger" },
+  aprobar: { texto: "Aprobar", icono: Check },
+  recibir: { texto: "Recibir", icono: PackageCheck },
+};
+
+function BotonesAccion({ acciones, onElegir }: Readonly<{ acciones: Accion[]; onElegir: (accion: Accion) => void }>) {
+  return (
+    <>
+      {acciones.map((a) => {
+        const { texto, icono: Icono, variante } = BOTON_ACCION[a];
+        return <Button key={a} variant={variante} onClick={() => onElegir(a)}><Icono size={16} /> {texto}</Button>;
+      })}
+    </>
+  );
+}
+
+function EntregaBadge({ aTiempo }: Readonly<{ aTiempo?: boolean | null }>) {
+  if (aTiempo) return <StatusBadge value="CUMPLE" label="Entregada a tiempo" />;
+  return <StatusBadge value="NO_CUMPLE" label="Entregada con retraso" />;
+}
+
+function DetalleOrden({ orden }: Readonly<{ orden: OrdenCompraResponse }>) {
+  return (
             <div className="order-detail">
               <Timeline orden={orden} />
               <div className="receipt-total">
@@ -234,9 +281,7 @@ function OrderDetail({ id, onClose, onChanged }: Readonly<{ id: number | null; o
                 <div><span>Fecha esperada</span><b>{shortDate(orden.fechaEsperada)}</b></div>
                 <div><span>Fecha de recepción</span><b>{shortDate(orden.fechaRecepcion)}</b></div>
               </div>
-              {orden.estado === "RECIBIDA" && (
-                <StatusBadge value={orden.entregadaATiempo ? "CUMPLE" : "NO_CUMPLE"} label={orden.entregadaATiempo ? "Entregada a tiempo" : "Entregada con retraso"} />
-              )}
+              {orden.estado === "RECIBIDA" && <EntregaBadge aTiempo={orden.entregadaATiempo} />}
               {orden.origen === "AGENTE" && orden.estado === "PENDIENTE" && (
                 <p className="field-hint">Borrador generado por el agente de IA: requiere aprobación humana.</p>
               )}
@@ -255,21 +300,6 @@ function OrderDetail({ id, onClose, onChanged }: Readonly<{ id: number | null; o
                 </tbody>
               </table>
             </div>
-          )}
-        </AsyncContent>
-      </Drawer>
-
-      <ConfirmDialog
-        open={accion != null}
-        onClose={() => setAccion(null)}
-        onConfirm={ejecutar}
-        loading={working}
-        danger={accion === "cancelar"}
-        title={ACCIONES[accion ?? "cancelar"].titulo}
-        confirmLabel={ACCIONES[accion ?? "cancelar"].confirmar}
-        message={<MensajeAccion accion={accion} orden={orden} fechaRecepcion={fechaRecepcion} onFecha={setFechaRecepcion} />}
-      />
-    </>
   );
 }
 
@@ -303,6 +333,68 @@ function MensajeAccion({
     return <p>¿Aprobar la orden <b>OC-{orden?.id}</b> por <b>{money(orden?.total)}</b> a {orden?.proveedor}?</p>;
   }
   return <p>¿Cancelar la orden <b>OC-{orden?.id}</b>? Esta acción no se puede deshacer.</p>;
+}
+
+function validarLineas(lineas: Linea[]): Errors {
+  const next: Errors = {};
+  const validas = lineas.filter((l) => l.productoId);
+  lineas.forEach((l, i) => {
+    if (l.productoId && !isInteger(l.cantidad, 1, 10000)) next[`items[${i}].cantidad`] = "Entero entre 1 y 10.000";
+  });
+  if (!validas.length) next.items = "La orden debe tener al menos un producto";
+  else if (new Set(validas.map((l) => l.productoId)).size !== validas.length) next.items = "Hay productos repetidos: sume las cantidades en una sola línea";
+  return next;
+}
+
+function validarOrden(cabecera: { proveedorId: string; sucursalId: string; fechaEsperada: string }, lineas: Linea[]): Errors {
+  const next = validarLineas(lineas);
+  if (!cabecera.proveedorId) next.proveedorId = "El proveedor es obligatorio";
+  if (!cabecera.sucursalId) next.sucursalId = "La sucursal es obligatoria";
+  if (cabecera.fechaEsperada && cabecera.fechaEsperada < today()) next.fechaEsperada = "La fecha esperada no puede estar en el pasado";
+  return next;
+}
+
+function subtotalLinea(costo: Map<string, number>, linea: Linea) {
+  return (costo.get(linea.productoId) ?? 0) * (Number(linea.cantidad) || 0);
+}
+
+function LineasOrden({
+  lineas,
+  onChange,
+  productos,
+  costo,
+  errors,
+}: Readonly<{ lineas: Linea[]; onChange: (lineas: Linea[]) => void; productos: ProductoResponse[]; costo: Map<string, number>; errors: Errors }>) {
+  function editar(index: number, cambios: Partial<Linea>) {
+    onChange(lineas.map((l, i) => (i === index ? { ...l, ...cambios } : l)));
+  }
+  return (
+    <div className="order-lines">
+      {lineas.map((linea, index) => {
+        const error = errors[`items[${index}].cantidad`];
+        return (
+          <div className="order-line" key={linea.uid}>
+            <select value={linea.productoId} onChange={(e) => editar(index, { productoId: e.target.value })} aria-label="Producto">
+              <option value="">Seleccione un producto</option>
+              {productos.map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.nombre}</option>)}
+            </select>
+            <div>
+              <input value={linea.cantidad} inputMode="numeric" onChange={(e) => editar(index, { cantidad: e.target.value })} aria-label="Cantidad" />
+              {error && <small className="field-error">{error}</small>}
+            </div>
+            <span className="amount">{money(subtotalLinea(costo, linea))}</span>
+            <button type="button" className="icon-button" disabled={lineas.length === 1} onClick={() => onChange(lineas.filter((_, i) => i !== index))} aria-label="Quitar línea"><Trash2 size={16} /></button>
+          </div>
+        );
+      })}
+      <Button variant="ghost" size="sm" disabled={lineas.length >= 100} onClick={() => onChange([...lineas, nuevaLinea()])}><Plus size={15} /> Agregar producto</Button>
+    </div>
+  );
+}
+
+function OpcionesSucursal({ restringido, user, sucursales }: Readonly<{ restringido: boolean; user: UsuarioResponse | null; sucursales: SucursalResponse[] }>) {
+  if (restringido) return <option value={user?.sucursalId ?? ""}>{user?.sucursal}</option>;
+  return <>{sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</>;
 }
 
 function NewOrderModal({ open, onClose, onCreated }: Readonly<{ open: boolean; onClose: () => void; onCreated: (id: number) => void }>) {
@@ -339,20 +431,12 @@ function NewOrderModal({ open, onClose, onCreated }: Readonly<{ open: boolean; o
   }
 
   const costo = useMemo(() => new Map((productos.data ?? []).map((p) => [String(p.id), p.costoUnitario])), [productos.data]);
-  const total = lineas.reduce((sum, l) => sum + (costo.get(l.productoId) ?? 0) * (Number(l.cantidad) || 0), 0);
+  const total = lineas.reduce((sum, l) => sum + subtotalLinea(costo, l), 0);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const next: Errors = {};
-    if (!proveedorId) next.proveedorId = "El proveedor es obligatorio";
-    if (!sucursalId) next.sucursalId = "La sucursal es obligatoria";
-    if (fechaEsperada && fechaEsperada < today()) next.fechaEsperada = "La fecha esperada no puede estar en el pasado";
     const validas = lineas.filter((l) => l.productoId);
-    if (!validas.length) next.items = "La orden debe tener al menos un producto";
-    lineas.forEach((l, i) => {
-      if (l.productoId && !isInteger(l.cantidad, 1, 10000)) next[`items[${i}].cantidad`] = "Entero entre 1 y 10.000";
-    });
-    if (new Set(validas.map((l) => l.productoId)).size !== validas.length) next.items = "Hay productos repetidos: sume las cantidades en una sola línea";
+    const next = validarOrden({ proveedorId, sucursalId, fechaEsperada }, lineas);
     setErrors(next);
     if (hasErrors(next)) return;
     setSaving(true);
@@ -368,7 +452,7 @@ function NewOrderModal({ open, onClose, onCreated }: Readonly<{ open: boolean; o
       onCreated(orden.id);
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible crear la orden");
+      setFormError(mensajeDeError(err, "No fue posible crear la orden"));
     } finally {
       setSaving(false);
     }
@@ -387,7 +471,7 @@ function NewOrderModal({ open, onClose, onCreated }: Readonly<{ open: boolean; o
           <FormField label="Sucursal" required error={errors.sucursalId}>
             <select value={sucursalId} disabled={restringido} onChange={(e) => setSucursalId(e.target.value)}>
               <option value="">Seleccione una sucursal</option>
-              {restringido ? <option value={user?.sucursalId ?? ""}>{user?.sucursal}</option> : sucursales.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+              <OpcionesSucursal restringido={restringido} user={user} sucursales={sucursales} />
             </select>
           </FormField>
           <FormField label="Fecha esperada" error={errors.fechaEsperada} hint={proveedor ? `Entrega habitual: ${proveedor.tiempoEntregaDias} días` : undefined}>
@@ -399,23 +483,7 @@ function NewOrderModal({ open, onClose, onCreated }: Readonly<{ open: boolean; o
         {!proveedorId ? (
           <p className="field-hint">Seleccione primero el proveedor: solo se pueden pedir productos que él suministra.</p>
         ) : (
-          <div className="order-lines">
-            {lineas.map((linea, index) => (
-              <div className="order-line" key={linea.uid}>
-                <select value={linea.productoId} onChange={(e) => setLineas(lineas.map((l, i) => (i === index ? { ...l, productoId: e.target.value } : l)))} aria-label="Producto">
-                  <option value="">Seleccione un producto</option>
-                  {(productos.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.nombre}</option>)}
-                </select>
-                <div>
-                  <input value={linea.cantidad} inputMode="numeric" onChange={(e) => setLineas(lineas.map((l, i) => (i === index ? { ...l, cantidad: e.target.value } : l)))} aria-label="Cantidad" />
-                  {errors[`items[${index}].cantidad`] && <small className="field-error">{errors[`items[${index}].cantidad`]}</small>}
-                </div>
-                <span className="amount">{money((costo.get(linea.productoId) ?? 0) * (Number(linea.cantidad) || 0))}</span>
-                <button type="button" className="icon-button" disabled={lineas.length === 1} onClick={() => setLineas(lineas.filter((_, i) => i !== index))} aria-label="Quitar línea"><Trash2 size={16} /></button>
-              </div>
-            ))}
-            <Button variant="ghost" size="sm" disabled={lineas.length >= 100} onClick={() => setLineas([...lineas, nuevaLinea()])}><Plus size={15} /> Agregar producto</Button>
-          </div>
+          <LineasOrden lineas={lineas} onChange={setLineas} productos={productos.data ?? []} costo={costo} errors={errors} />
         )}
         {errors.items && <p className="field-error">{errors.items}</p>}
         <div className="margin-preview"><span>Total estimado (costo unitario actual)</span><strong>{money(total)}</strong></div>

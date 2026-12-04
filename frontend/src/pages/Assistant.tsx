@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Bot, CircleAlert, ClipboardList, Send, Sparkles } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import {
@@ -172,6 +172,37 @@ function nuevoMensaje(datos: Omit<Mensaje, "id">): Mensaje {
   return { id: ultimoMensaje, ...datos };
 }
 
+function MetaMensaje({ mensaje }: Readonly<{ mensaje: Mensaje }>) {
+  return (
+    <div className="chat-meta">
+      <AiLabel texto={mensaje.etiqueta} />
+      {!!mensaje.herramientas?.length && (
+        <small title="Funciones del ERP que consultó el asistente">
+          Consultó: {mensaje.herramientas.map((h) => h.replace(/_/g, " ")).join(", ")}
+        </small>
+      )}
+    </div>
+  );
+}
+
+function MensajeChatItem({ mensaje, enriquecido, iniciales }: Readonly<{ mensaje: Mensaje; enriquecido: boolean; iniciales: string }>) {
+  return (
+    <div className={`chat-message ${mensaje.from} ${mensaje.error ? "is-error" : ""}`}>
+      <span>{mensaje.from === "bot" ? <Bot size={16} /> : iniciales}</span>
+      <div>
+        {enriquecido ? (
+          <>
+            <div className="chat-bubble"><TextoIa texto={mensaje.text} /></div>
+            <MetaMensaje mensaje={mensaje} />
+          </>
+        ) : (
+          <p>{mensaje.error && <CircleAlert size={14} />} {mensaje.text}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Chatbot() {
   const { user } = useAuth();
   const [messages, setMessages] = useState<Mensaje[]>(() => [
@@ -219,26 +250,7 @@ function Chatbot() {
       </div>
       <div className="chat-messages">
         {messages.map((m, i) => (
-          <div key={m.id} className={`chat-message ${m.from} ${m.error ? "is-error" : ""}`}>
-            <span>{m.from === "bot" ? <Bot size={16} /> : initials(user?.nombre)}</span>
-            <div>
-              {m.from === "bot" && !m.error && i > 0 ? (
-                <div className="chat-bubble"><TextoIa texto={m.text} /></div>
-              ) : (
-                <p>{m.error && <CircleAlert size={14} />} {m.text}</p>
-              )}
-              {m.from === "bot" && i > 0 && !m.error && (
-                <div className="chat-meta">
-                  <AiLabel texto={m.etiqueta} />
-                  {!!m.herramientas?.length && (
-                    <small title="Funciones del ERP que consultó el asistente">
-                      Consultó: {m.herramientas.map((h) => h.replace(/_/g, " ")).join(", ")}
-                    </small>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <MensajeChatItem key={m.id} mensaje={m} enriquecido={m.from === "bot" && !m.error && i > 0} iniciales={initials(user?.nombre)} />
         ))}
         {sending && <div className="chat-message bot"><span><Bot size={16} /></span><div><p className="typing">Consultando el ERP…</p></div></div>}
         <div ref={endRef} />
@@ -255,6 +267,190 @@ function Chatbot() {
 }
 
 // ---------- Agente de inventario (RF-14, RF-16, RF-17) ----------
+
+function plural(n: number, singular: string, pluralTexto: string) {
+  return `${n} ${n === 1 ? singular : pluralTexto}`;
+}
+
+function cantidadValida(cantidades: Record<number, string>, rec: RecomendacionReposicion) {
+  const valor = Number(cantidades[rec.inventarioId]);
+  return Number.isInteger(valor) && valor >= 1 && valor <= 10000;
+}
+
+function EstadoAgente({ inactivo, error, titulo, texto }: Readonly<{ inactivo: boolean; error: string | null; titulo: string; texto: string }>) {
+  if (error) return <p className="agent-error"><CircleAlert size={15} /> {error}</p>;
+  if (inactivo) return <EmptyState title={titulo} text={texto} />;
+  return null;
+}
+
+function InteraccionAgentes({ interaccion }: Readonly<{ interaccion: NonNullable<AnalisisInventarioResponse["interaccion"]> }>) {
+  return (
+    <p className="ia-interaction">
+      <ArrowLeftRight size={15} />
+      <span>
+        Consultó al <b>{interaccion.agenteConsultado}</b>: {interaccion.consulta}{" "}
+        ({shortDate(interaccion.fechaInicio)} – {shortDate(interaccion.fechaFin)}).{" "}
+        {number(interaccion.productosConTendencia)} productos con tendencia: {number(interaccion.productosEnAlza)} en alza y {number(interaccion.productosEnBaja)} en baja.
+      </span>
+    </p>
+  );
+}
+
+function OrdenesCreadas({ ordenes }: Readonly<{ ordenes: OrdenCompraResponse[] }>) {
+  return (
+    <div className="ia-success">
+      <ClipboardList size={16} />
+      <span>Borradores creados en estado <b>Pendiente</b>; deben aprobarse en Órdenes de compra:</span>
+      {ordenes.map((o) => <Link key={o.id} to={`/ordenes?id=${o.id}`}>OC-{o.id} · {o.proveedor}</Link>)}
+    </div>
+  );
+}
+
+function FilaRecomendacion({
+  rec,
+  elegida,
+  cantidad,
+  valida,
+  onToggle,
+  onCantidad,
+}: Readonly<{ rec: RecomendacionReposicion; elegida: boolean; cantidad: string; valida: boolean; onToggle: () => void; onCantidad: (valor: string) => void }>) {
+  return (
+    <tr className={elegida ? "is-selected" : ""}>
+      <td className="check-cell">
+        <input type="checkbox" aria-label={`Seleccionar ${rec.producto} en ${rec.sucursal}`} checked={elegida} onChange={onToggle} />
+      </td>
+      <td><StatusBadge value={rec.prioridad} label={PRIORIDAD_LABEL[rec.prioridad]} /></td>
+      <td className="reco-product">
+        <strong>{rec.producto}</strong> <code>{rec.codigo}</code>
+        <small>{rec.motivo}</small>
+      </td>
+      <td>{rec.sucursal}</td>
+      <td>{rec.proveedor}</td>
+      <td className={`num ${rec.stockActual <= 0 ? "text-red" : ""}`}>{number(rec.stockActual)} / {number(rec.stockMinimo)}</td>
+      <td><TendenciaBadge tendencia={rec.tendenciaVentas} variacion={rec.variacionVentasPorcentaje} /></td>
+      <td className="num"><span className="score" style={{ ["--score" as string]: `${rec.puntaje}%` }}>{rec.puntaje}</span></td>
+      <td className="num">
+        <input
+          className={`qty-input ${valida ? "" : "has-error"}`}
+          type="number"
+          min={1}
+          max={10000}
+          step={1}
+          value={cantidad}
+          onChange={(e) => onCantidad(e.target.value)}
+          aria-label={`Cantidad a pedir de ${rec.producto}`}
+        />
+      </td>
+    </tr>
+  );
+}
+
+function TablaRecomendaciones({
+  recomendaciones,
+  seleccion,
+  onSeleccion,
+  cantidades,
+  onCantidades,
+}: Readonly<{
+  recomendaciones: RecomendacionReposicion[];
+  seleccion: Set<number>;
+  onSeleccion: (seleccion: Set<number>) => void;
+  cantidades: Record<number, string>;
+  onCantidades: (cambio: (actual: Record<number, string>) => Record<number, string>) => void;
+}>) {
+  if (recomendaciones.length === 0) {
+    return <EmptyState title="Sin recomendaciones" text="No hay productos bajo el stock mínimo con los filtros elegidos." />;
+  }
+  const todas = seleccion.size === recomendaciones.length;
+  function toggle(id: number) {
+    const next = new Set(seleccion);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onSeleccion(next);
+  }
+  return (
+    <div className="table-scroll">
+      <table className="data-table ia-reco-table">
+        <thead>
+          <tr>
+            <th className="check-cell">
+              <input
+                type="checkbox"
+                aria-label="Seleccionar todas"
+                checked={todas}
+                onChange={() => onSeleccion(todas ? new Set() : new Set(recomendaciones.map((r) => r.inventarioId)))}
+              />
+            </th>
+            <th>Prioridad</th><th>Producto</th><th>Sucursal</th><th>Proveedor</th>
+            <th className="num">Stock / mín.</th><th>Tendencia</th><th className="num">Puntaje</th><th className="num">Cantidad</th>
+          </tr>
+        </thead>
+        <tbody>
+          {recomendaciones.map((rec) => (
+            <FilaRecomendacion
+              key={rec.inventarioId}
+              rec={rec}
+              elegida={seleccion.has(rec.inventarioId)}
+              cantidad={cantidades[rec.inventarioId] ?? ""}
+              valida={cantidadValida(cantidades, rec)}
+              onToggle={() => toggle(rec.inventarioId)}
+              onCantidad={(valor) => onCantidades((c) => ({ ...c, [rec.inventarioId]: valor }))}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BajaRotacionCard({ productos }: Readonly<{ productos: AnalisisInventarioResponse["productosBajaRotacion"] }>) {
+  return (
+    <Card className="ia-section">
+      <h3 className="section-title">Productos de baja rotación</h3>
+      {productos.length === 0 ? (
+        <p className="muted">No hay productos de baja rotación con los filtros elegidos.</p>
+      ) : (
+        <table className="data-table compact">
+          <thead><tr><th>Producto</th><th className="num">Stock</th><th className="num">Vendidas 30 días</th></tr></thead>
+          <tbody>
+            {productos.map((p) => (
+              <tr key={p.productoId}><td><strong>{p.nombre}</strong> <code>{p.codigo}</code></td><td className="num">{number(p.stock)}</td><td className="num">{number(p.unidadesVendidas)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+function MensajeBorradores({ grupos, productos }: Readonly<{ grupos: number; productos: number }>) {
+  const ordenes = grupos === 1 ? "creará 1 orden de compra" : `crearán ${grupos} órdenes de compra`;
+  return (
+    <p>
+      Se {ordenes} (una por proveedor y sucursal) con {plural(productos, "producto", "productos")}, en estado <b>Pendiente</b> y con origen <b>Agente</b>.
+      Ninguna se envía al proveedor hasta que el comprador o el gerente la apruebe.
+    </p>
+  );
+}
+
+function ResumenInventario({ result }: Readonly<{ result: AnalisisInventarioResponse }>) {
+  const recomendaciones = result.recomendaciones;
+  const alta = recomendaciones.filter((r) => r.prioridad === "ALTA").length;
+  const agotados = recomendaciones.filter((r) => r.stockActual <= 0).length;
+  return (
+    <div className="stats-grid ia-stats">
+      <StatCard label="Recomendaciones" value={number(recomendaciones.length)} detail="Productos bajo el mínimo" />
+      <StatCard label="Prioridad alta" value={number(alta)} tone="red" />
+      <StatCard label="Agotados" value={number(agotados)} tone="amber" />
+      <StatCard label="Baja rotación" value={number(result.productosBajaRotacion.length)} detail="Con stock y pocas ventas en 30 días" tone="green" />
+    </div>
+  );
+}
+
+function ResumenSeleccion({ elegidas, grupos }: Readonly<{ elegidas: number; grupos: number }>) {
+  if (elegidas === 0) return null;
+  return <small className="muted">{elegidas} seleccionadas · {plural(grupos, "orden", "órdenes")}</small>;
+}
 
 function AgenteInventarioPanel() {
   const toast = useToast();
@@ -287,23 +483,9 @@ function AgenteInventarioPanel() {
   }
 
   const recomendaciones = result?.recomendaciones ?? [];
-  const cantidadValida = (rec: RecomendacionReposicion) => {
-    const valor = Number(cantidades[rec.inventarioId]);
-    return Number.isInteger(valor) && valor >= 1 && valor <= 10000;
-  };
   const elegidas = recomendaciones.filter((rec) => seleccion.has(rec.inventarioId));
-  const invalidas = elegidas.some((rec) => !cantidadValida(rec));
-  const todas = recomendaciones.length > 0 && seleccion.size === recomendaciones.length;
+  const invalidas = elegidas.some((rec) => !cantidadValida(cantidades, rec));
   const grupos = new Set(elegidas.map((rec) => `${rec.proveedorId}-${rec.sucursalId}`)).size;
-
-  function toggle(id: number) {
-    setSeleccion((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   async function crearBorradores() {
     setCreando(true);
@@ -314,19 +496,13 @@ function AgenteInventarioPanel() {
       setCreadas(ordenes);
       setSeleccion(new Set());
       setConfirmando(false);
-      const resumen = ordenes.length === 1 ? "creó 1 orden" : "crearon " + ordenes.length + " órdenes";
-      toast.success(`Se ${resumen} en estado Pendiente. Deben aprobarse antes de enviarse al proveedor.`);
+      toast.success(`Se ${ordenes.length === 1 ? "creó" : "crearon"} ${plural(ordenes.length, "orden", "órdenes")} en estado Pendiente. Deben aprobarse antes de enviarse al proveedor.`);
     } catch (err) {
       toast.error(err);
     } finally {
       setCreando(false);
     }
   }
-
-  const resumen = useMemo(() => ({
-    alta: recomendaciones.filter((r) => r.prioridad === "ALTA").length,
-    agotados: recomendaciones.filter((r) => r.stockActual <= 0).length,
-  }), [recomendaciones]);
 
   return (
     <div className="ia-panel">
@@ -338,127 +514,41 @@ function AgenteInventarioPanel() {
             <Button onClick={run} loading={loading}><Sparkles size={16} /> {result ? "Volver a analizar" : "Ejecutar análisis"}</Button>
           </div>
         </div>
-        {!result && !error && !loading && (
-          <EmptyState
-            title="Agente analista de inventario"
-            text="Detecta productos bajo el mínimo y de baja rotación, propone cantidades de reposición y explica sus criterios. Antes de priorizar consulta la tendencia de ventas al agente comercial."
-          />
-        )}
-        {error && <p className="agent-error"><CircleAlert size={15} /> {error}</p>}
+        <EstadoAgente inactivo={!result && !loading} error={error} titulo="Agente analista de inventario" texto="Detecta productos bajo el mínimo y de baja rotación, propone cantidades de reposición y explica sus criterios. Antes de priorizar consulta la tendencia de ventas al agente comercial." />
       </Card>
 
       {result && (
         <>
-          <div className="stats-grid ia-stats">
-            <StatCard label="Recomendaciones" value={number(recomendaciones.length)} detail="Productos bajo el mínimo" />
-            <StatCard label="Prioridad alta" value={number(resumen.alta)} tone="red" />
-            <StatCard label="Agotados" value={number(resumen.agotados)} tone="amber" />
-            <StatCard label="Baja rotación" value={number(result.productosBajaRotacion.length)} detail="Con stock y pocas ventas en 30 días" tone="green" />
-          </div>
+          <ResumenInventario result={result} />
 
-          {result.interaccion && (
-            <p className="ia-interaction">
-              <ArrowLeftRight size={15} />
-              <span>
-                Consultó al <b>{result.interaccion.agenteConsultado}</b>: {result.interaccion.consulta}{" "}
-                ({shortDate(result.interaccion.fechaInicio)} – {shortDate(result.interaccion.fechaFin)}).{" "}
-                {number(result.interaccion.productosConTendencia)} productos con tendencia: {number(result.interaccion.productosEnAlza)} en alza y {number(result.interaccion.productosEnBaja)} en baja.
-              </span>
-            </p>
-          )}
+          {result.interaccion && <InteraccionAgentes interaccion={result.interaccion} />}
 
           <AnalisisCard analisis={result.analisis} titulo="Análisis del agente de inventario" />
 
-          {creadas.length > 0 && (
-            <div className="ia-success">
-              <ClipboardList size={16} />
-              <span>Borradores creados en estado <b>Pendiente</b>; deben aprobarse en Órdenes de compra:</span>
-              {creadas.map((o) => <Link key={o.id} to={`/ordenes?id=${o.id}`}>OC-{o.id} · {o.proveedor}</Link>)}
-            </div>
-          )}
+          {creadas.length > 0 && <OrdenesCreadas ordenes={creadas} />}
 
           <Card className="list-card">
             <div className="list-toolbar ia-table-head">
               <h3 className="section-title">Recomendaciones de reposición</h3>
               <div className="toolbar-actions">
-                {elegidas.length > 0 && <small className="muted">{elegidas.length} seleccionadas · {grupos} {grupos === 1 ? "orden" : "órdenes"}</small>}
+                <ResumenSeleccion elegidas={elegidas.length} grupos={grupos} />
                 <Button onClick={() => setConfirmando(true)} disabled={!elegidas.length || invalidas}>
                   <ClipboardList size={16} /> Crear borradores de orden
                 </Button>
               </div>
             </div>
             {invalidas && <p className="field-error toolbar-error">Las cantidades deben ser enteros entre 1 y 10.000.</p>}
-            {recomendaciones.length === 0 ? (
-              <EmptyState title="Sin recomendaciones" text="No hay productos bajo el stock mínimo con los filtros elegidos." />
-            ) : (
-              <div className="table-scroll">
-                <table className="data-table ia-reco-table">
-                  <thead>
-                    <tr>
-                      <th className="check-cell">
-                        <input
-                          type="checkbox"
-                          aria-label="Seleccionar todas"
-                          checked={todas}
-                          onChange={() => setSeleccion(todas ? new Set() : new Set(recomendaciones.map((r) => r.inventarioId)))}
-                        />
-                      </th>
-                      <th>Prioridad</th><th>Producto</th><th>Sucursal</th><th>Proveedor</th>
-                      <th className="num">Stock / mín.</th><th>Tendencia</th><th className="num">Puntaje</th><th className="num">Cantidad</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recomendaciones.map((rec) => (
-                      <tr key={rec.inventarioId} className={seleccion.has(rec.inventarioId) ? "is-selected" : ""}>
-                        <td className="check-cell">
-                          <input type="checkbox" aria-label={`Seleccionar ${rec.producto} en ${rec.sucursal}`} checked={seleccion.has(rec.inventarioId)} onChange={() => toggle(rec.inventarioId)} />
-                        </td>
-                        <td><StatusBadge value={rec.prioridad} label={PRIORIDAD_LABEL[rec.prioridad]} /></td>
-                        <td className="reco-product">
-                          <strong>{rec.producto}</strong> <code>{rec.codigo}</code>
-                          <small>{rec.motivo}</small>
-                        </td>
-                        <td>{rec.sucursal}</td>
-                        <td>{rec.proveedor}</td>
-                        <td className={`num ${rec.stockActual <= 0 ? "text-red" : ""}`}>{number(rec.stockActual)} / {number(rec.stockMinimo)}</td>
-                        <td><TendenciaBadge tendencia={rec.tendenciaVentas} variacion={rec.variacionVentasPorcentaje} /></td>
-                        <td className="num"><span className="score" style={{ ["--score" as string]: `${rec.puntaje}%` }}>{rec.puntaje}</span></td>
-                        <td className="num">
-                          <input
-                            className={`qty-input ${cantidadValida(rec) ? "" : "has-error"}`}
-                            type="number"
-                            min={1}
-                            max={10000}
-                            step={1}
-                            value={cantidades[rec.inventarioId] ?? ""}
-                            onChange={(e) => setCantidades((c) => ({ ...c, [rec.inventarioId]: e.target.value }))}
-                            aria-label={`Cantidad a pedir de ${rec.producto}`}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <TablaRecomendaciones
+              recomendaciones={recomendaciones}
+              seleccion={seleccion}
+              onSeleccion={setSeleccion}
+              cantidades={cantidades}
+              onCantidades={setCantidades}
+            />
           </Card>
 
           <div className="dashboard-grid ia-grid">
-            <Card className="ia-section">
-              <h3 className="section-title">Productos de baja rotación</h3>
-              {result.productosBajaRotacion.length === 0 ? (
-                <p className="muted">No hay productos de baja rotación con los filtros elegidos.</p>
-              ) : (
-                <table className="data-table compact">
-                  <thead><tr><th>Producto</th><th className="num">Stock</th><th className="num">Vendidas 30 días</th></tr></thead>
-                  <tbody>
-                    {result.productosBajaRotacion.map((p) => (
-                      <tr key={p.productoId}><td><strong>{p.nombre}</strong> <code>{p.codigo}</code></td><td className="num">{number(p.stock)}</td><td className="num">{number(p.unidadesVendidas)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </Card>
+            <BajaRotacionCard productos={result.productosBajaRotacion} />
             <Criterios criterios={result.criterios} />
           </div>
         </>
@@ -471,13 +561,7 @@ function AgenteInventarioPanel() {
         loading={creando}
         onClose={() => setConfirmando(false)}
         onConfirm={crearBorradores}
-        message={
-          <p>
-            Se {grupos === 1 ? "creará 1 orden de compra" : `crearán ${grupos} órdenes de compra`} (una por proveedor y sucursal) con{" "}
-            {elegidas.length} {elegidas.length === 1 ? "producto" : "productos"}, en estado <b>Pendiente</b> y con origen <b>Agente</b>.
-            Ninguna se envía al proveedor hasta que el comprador o el gerente la apruebe.
-          </p>
-        }
+        message={<MensajeBorradores grupos={grupos} productos={elegidas.length} />}
       />
     </div>
   );
@@ -510,6 +594,65 @@ function TablaTendencias({ titulo, productos, vacio }: Readonly<{ titulo: string
   );
 }
 
+function participacion(valor: number, total: number) {
+  return total ? percent((valor / total) * 100) : "—";
+}
+
+function ResultadoComercial({ result }: Readonly<{ result: AnalisisComercialResponse }>) {
+  const totalCategorias = result.ventasPorCategoria.reduce((sum, c) => sum + c.valor, 0);
+  return (
+    <>
+      <p className="ia-interaction">
+        <ArrowLeftRight size={15} />
+        <span>
+          Del {shortDate(result.fechaInicio)} al {shortDate(result.fechaFin)}, comparado con {shortDate(result.fechaInicioAnterior)} – {shortDate(result.fechaFinAnterior)}.
+        </span>
+      </p>
+      <div className="stats-grid ia-stats ia-stats-5">
+        <StatCard label="Ventas" value={money(result.resumen.ventas)} detail={<TrendPill value={result.resumen.crecimientoPorcentaje} />} />
+        <StatCard label="Periodo anterior" value={money(result.resumen.ventasAnterior)} />
+        <StatCard label="N.º de ventas" value={number(result.resumen.numeroVentas)} tone="green" />
+        <StatCard label="Ticket promedio" value={money(result.resumen.ticketPromedio)} tone="green" />
+        <StatCard label="Margen bruto" value={percent(result.resumen.margenBrutoPorcentaje)} tone="amber" />
+      </div>
+
+      <AnalisisCard analisis={result.analisis} titulo="Análisis del agente comercial" />
+
+      <div className="dashboard-grid ia-grid">
+        <Card className="ia-section">
+          <h3 className="section-title">Ventas por sucursal</h3>
+          <table className="data-table compact">
+            <thead><tr><th>Sucursal</th><th className="num">Ventas</th><th className="num">Anterior</th><th className="num">Variación</th></tr></thead>
+            <tbody>
+              {result.ventasPorSucursal.map((s) => (
+                <tr key={s.sucursalId}><td>{s.sucursal}</td><td className="amount">{money(s.ventas)}</td><td className="num">{money(s.ventasAnterior)}</td><td className="num"><TrendPill value={s.variacionPorcentaje} /></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+        <Card className="ia-section">
+          <h3 className="section-title">Ventas por categoría</h3>
+          <table className="data-table compact">
+            <thead><tr><th>Categoría</th><th className="num">Ventas</th><th className="num">Participación</th></tr></thead>
+            <tbody>
+              {result.ventasPorCategoria.map((c) => (
+                <tr key={c.etiqueta}><td>{c.etiqueta}</td><td className="amount">{money(c.valor)}</td><td className="num">{participacion(c.valor, totalCategorias)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </div>
+
+      <div className="dashboard-grid ia-grid">
+        <TablaTendencias titulo="Productos en alza" productos={result.productosEnAlza} vacio="Ningún producto creció por encima del umbral." />
+        <TablaTendencias titulo="Productos en baja" productos={result.productosEnBaja} vacio="Ningún producto cayó por debajo del umbral." />
+      </div>
+
+      <Criterios criterios={result.criterios} />
+    </>
+  );
+}
+
 function AgenteComercialPanel() {
   const hoy = toIsoDate(new Date());
   const [desde, setDesde] = useState(toIsoDate(addDays(new Date(), -29)));
@@ -534,8 +677,6 @@ function AgenteComercialPanel() {
     }
   }
 
-  const totalCategorias = (result?.ventasPorCategoria ?? []).reduce((sum, c) => sum + c.valor, 0);
-
   return (
     <div className="ia-panel">
       <Card className="list-card">
@@ -548,63 +689,10 @@ function AgenteComercialPanel() {
           </div>
         </div>
         {!rangoValido && <p className="field-error toolbar-error">La fecha inicial no puede ser posterior a la final.</p>}
-        {!result && !error && !loading && (
-          <EmptyState title="Agente analista comercial" text="Analiza las ventas por producto, sucursal y periodo frente al periodo anterior de igual duración, identifica tendencias y sugiere acciones." />
-        )}
-        {error && <p className="agent-error"><CircleAlert size={15} /> {error}</p>}
+        <EstadoAgente inactivo={!result && !loading} error={error} titulo="Agente analista comercial" texto="Analiza las ventas por producto, sucursal y periodo frente al periodo anterior de igual duración, identifica tendencias y sugiere acciones." />
       </Card>
 
-      {result && (
-        <>
-          <p className="ia-interaction">
-            <ArrowLeftRight size={15} />
-            <span>
-              Del {shortDate(result.fechaInicio)} al {shortDate(result.fechaFin)}, comparado con {shortDate(result.fechaInicioAnterior)} – {shortDate(result.fechaFinAnterior)}.
-            </span>
-          </p>
-          <div className="stats-grid ia-stats ia-stats-5">
-            <StatCard label="Ventas" value={money(result.resumen.ventas)} detail={<TrendPill value={result.resumen.crecimientoPorcentaje} />} />
-            <StatCard label="Periodo anterior" value={money(result.resumen.ventasAnterior)} />
-            <StatCard label="N.º de ventas" value={number(result.resumen.numeroVentas)} tone="green" />
-            <StatCard label="Ticket promedio" value={money(result.resumen.ticketPromedio)} tone="green" />
-            <StatCard label="Margen bruto" value={percent(result.resumen.margenBrutoPorcentaje)} tone="amber" />
-          </div>
-
-          <AnalisisCard analisis={result.analisis} titulo="Análisis del agente comercial" />
-
-          <div className="dashboard-grid ia-grid">
-            <Card className="ia-section">
-              <h3 className="section-title">Ventas por sucursal</h3>
-              <table className="data-table compact">
-                <thead><tr><th>Sucursal</th><th className="num">Ventas</th><th className="num">Anterior</th><th className="num">Variación</th></tr></thead>
-                <tbody>
-                  {result.ventasPorSucursal.map((s) => (
-                    <tr key={s.sucursalId}><td>{s.sucursal}</td><td className="amount">{money(s.ventas)}</td><td className="num">{money(s.ventasAnterior)}</td><td className="num"><TrendPill value={s.variacionPorcentaje} /></td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-            <Card className="ia-section">
-              <h3 className="section-title">Ventas por categoría</h3>
-              <table className="data-table compact">
-                <thead><tr><th>Categoría</th><th className="num">Ventas</th><th className="num">Participación</th></tr></thead>
-                <tbody>
-                  {result.ventasPorCategoria.map((c) => (
-                    <tr key={c.etiqueta}><td>{c.etiqueta}</td><td className="amount">{money(c.valor)}</td><td className="num">{totalCategorias ? percent((c.valor / totalCategorias) * 100) : "—"}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
-          </div>
-
-          <div className="dashboard-grid ia-grid">
-            <TablaTendencias titulo="Productos en alza" productos={result.productosEnAlza} vacio="Ningún producto creció por encima del umbral." />
-            <TablaTendencias titulo="Productos en baja" productos={result.productosEnBaja} vacio="Ningún producto cayó por debajo del umbral." />
-          </div>
-
-          <Criterios criterios={result.criterios} />
-        </>
-      )}
+      {result && <ResultadoComercial result={result} />}
     </div>
   );
 }

@@ -1,6 +1,19 @@
 import { useAuth } from "../context/AuthContext";
 import { useCategorias, useSucursales } from "../hooks/useApi";
 
+function numeroOpcional(valor: string) {
+  return valor ? Number(valor) : null;
+}
+
+function SucursalFija({ id, nombre }: Readonly<{ id?: number | null; nombre?: string | null }>) {
+  const valor = id ?? "";
+  return (
+    <select value={valor} disabled aria-label="Sucursal">
+      <option value={valor}>{nombre}</option>
+    </select>
+  );
+}
+
 /**
  * Selector de sucursal. Para ADMIN_SUCURSAL y CAJERO queda fijo en su sucursal,
  * porque el backend rechaza (403 SUCURSAL_NO_AUTORIZADA) cualquier otra.
@@ -18,20 +31,14 @@ export function SucursalSelect({
 }>) {
   const { user, restringido } = useAuth();
   const sucursales = useSucursales(true);
-  if (restringido) {
-    return (
-      <select value={user?.sucursalId ?? ""} disabled aria-label="Sucursal">
-        <option value={user?.sucursalId ?? ""}>{user?.sucursal}</option>
-      </select>
-    );
-  }
+  if (restringido) return <SucursalFija id={user?.sucursalId} nombre={user?.sucursal} />;
   return (
     <select
       value={value ?? ""}
-      onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}
+      onChange={(event) => onChange(numeroOpcional(event.target.value))}
       aria-label="Sucursal"
     >
-      {allowAll ? <option value="">{allLabel}</option> : <option value="">Seleccione una sucursal</option>}
+      <option value="">{allowAll ? allLabel : "Seleccione una sucursal"}</option>
       {sucursales.map((sucursal) => (
         <option key={sucursal.id} value={sucursal.id}>
           {sucursal.nombre}
@@ -54,7 +61,7 @@ export function CategoriaSelect({
   return (
     <select
       value={value ?? ""}
-      onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}
+      onChange={(event) => onChange(numeroOpcional(event.target.value))}
       aria-label="Categoría"
     >
       <option value="">{allLabel}</option>

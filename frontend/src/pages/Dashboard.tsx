@@ -18,7 +18,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -41,7 +41,7 @@ import { CategoriaSelect, SucursalSelect } from "../components/selects";
 import { Button, Card, EmptyState, ErrorState, Modal, Skeleton, TrendPill } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useApi, useCategorias, useSucursales } from "../hooks/useApi";
-import type { DashboardResponse, KpiResponse } from "../types";
+import type { DashboardResponse, KpiResponse, SucursalResponse, UsuarioResponse } from "../types";
 import { downloadCsv } from "../utils/csv";
 import { addDays, compactMoney, dateTime, money, number, percent, periodLabel, shortDate, toIsoDate } from "../utils/format";
 
@@ -582,6 +582,110 @@ function DashboardBody({
   return <DashboardContent data={data} loading={loading} sucursalId={sucursalId} onVerVentas={onVerVentas} />;
 }
 
+type FiltroDashboard = { fechaInicio: string; fechaFin: string; sucursalId: number | null; categoriaId: number | null };
+
+function rangoInvalido(filtro: FiltroDashboard) {
+  return !filtro.fechaInicio || !filtro.fechaFin || filtro.fechaInicio > filtro.fechaFin;
+}
+
+function etiquetaSucursal(restringido: boolean, user: UsuarioResponse | null, sucursales: SucursalResponse[], sucursalId: number | null) {
+  if (restringido) return user?.sucursal ?? "";
+  return sucursales.find((s) => s.id === sucursalId)?.nombre ?? "Todas las sucursales";
+}
+
+function BotonActualizado({ data, loading, onReload }: Readonly<{ data: DashboardResponse | null; loading: boolean; onReload: () => void }>) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("topbar-slot")), []);
+  if (!slot || !data) return null;
+  return createPortal(
+    <button className="updated" onClick={onReload} title="Actualizar indicadores">
+      <RefreshCcw size={14} className={loading ? "spin" : ""} /> Generado {dateTime(data.generadoEn)}
+    </button>,
+    slot,
+  );
+}
+
+function PeriodTabs({ preset, onChoose }: Readonly<{ preset: Preset; onChoose: (value: Exclude<Preset, "custom">) => void }>) {
+  return (
+    <div className="period-tabs" role="tablist">
+      {PRESETS.map((item) => (
+        <button key={item.value} className={preset === item.value ? "active" : ""} onClick={() => onChoose(item.value)}>
+          {item.label}
+        </button>
+      ))}
+      {preset === "custom" && <button className="active">Personalizado</button>}
+    </div>
+  );
+}
+
+function FiltrosActivos({
+  range,
+  sucursalLabel,
+  categoriaLabel,
+  hayFiltros,
+  onClear,
+}: Readonly<{ range: { fechaInicio: string; fechaFin: string }; sucursalLabel: string; categoriaLabel: string; hayFiltros: boolean; onClear: () => void }>) {
+  return (
+    <div className="active-filters">
+      <span><CalendarDays size={14} /> {shortDate(range.fechaInicio)} – {shortDate(range.fechaFin)}</span>
+      <span><Store size={14} /> {sucursalLabel}</span>
+      <span><Tag size={14} /> {categoriaLabel}</span>
+      {hayFiltros && (
+        <button className="chip-clear no-print" onClick={onClear}>
+          <X size={13} /> Limpiar filtros
+        </button>
+      )}
+    </div>
+  );
+}
+
+function FiltroModal({
+  open,
+  inicial,
+  onClose,
+  onApply,
+}: Readonly<{ open: boolean; inicial: FiltroDashboard; onClose: () => void; onApply: (filtro: FiltroDashboard) => void }>) {
+  const [draft, setDraft] = useState(inicial);
+  useEffect(() => {
+    if (open) setDraft(inicial);
+  }, [open, inicial]);
+  const invalido = rangoInvalido(draft);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Filtrar dashboard"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button onClick={() => onApply(draft)} disabled={invalido}>Aplicar filtros</Button>
+        </>
+      }
+    >
+      <div className="form-grid">
+        <label className="form-field">
+          <span>Fecha inicial</span>
+          <input type="date" value={draft.fechaInicio} max={draft.fechaFin} onChange={(e) => setDraft({ ...draft, fechaInicio: e.target.value })} />
+        </label>
+        <label className="form-field">
+          <span>Fecha final</span>
+          <input type="date" value={draft.fechaFin} min={draft.fechaInicio} max={toIsoDate(new Date())} onChange={(e) => setDraft({ ...draft, fechaFin: e.target.value })} />
+        </label>
+        <label className="form-field">
+          <span>Sucursal</span>
+          <SucursalSelect value={draft.sucursalId} onChange={(value) => setDraft({ ...draft, sucursalId: value })} />
+        </label>
+        <label className="form-field">
+          <span>Categoría</span>
+          <CategoriaSelect value={draft.categoriaId} onChange={(value) => setDraft({ ...draft, categoriaId: value })} />
+        </label>
+      </div>
+      {draft.fechaInicio > draft.fechaFin && <p className="field-error">La fecha inicial no puede ser posterior a la final.</p>}
+      <p className="field-hint">El periodo máximo es de 366 días. La granularidad (día, semana o mes) se ajusta según la duración.</p>
+    </Modal>
+  );
+}
+
 export default function Dashboard() {
   const { restringido, user, can } = useAuth();
   const [preset, setPreset] = useState<Preset>("mes");
@@ -589,29 +693,26 @@ export default function Dashboard() {
   const [sucursalId, setSucursalId] = useState<number | null>(null);
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [draft, setDraft] = useState({ ...range, sucursalId, categoriaId });
 
   const sucursales = useSucursales(true);
   const navigate = useNavigate();
-  const [topbarSlot, setTopbarSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => setTopbarSlot(document.getElementById("topbar-slot")), []);
   const categorias = useCategorias();
 
   const sucursalFiltro = restringido ? (user?.sucursalId ?? null) : sucursalId;
   const filtro = { ...range, sucursalId: sucursalFiltro, categoriaId };
   const { data, loading, error, reload } = useApi(() => dashboardApi.generar(filtro), [range.fechaInicio, range.fechaFin, sucursalId, categoriaId]);
 
-  const sucursalLabel = restringido ? (user?.sucursal ?? "") : (sucursales.find((s) => s.id === sucursalId)?.nombre ?? "Todas las sucursales");
+  const sucursalLabel = etiquetaSucursal(restringido, user, sucursales, sucursalId);
   const categoriaLabel = categorias.find((c) => c.id === categoriaId)?.nombre ?? "Todas las categorías";
-  const rangoInvalido = !draft.fechaInicio || !draft.fechaFin || draft.fechaInicio > draft.fechaFin;
+  const inicial = useMemo(() => ({ ...range, sucursalId, categoriaId }), [range, sucursalId, categoriaId]);
 
   function choosePreset(value: Exclude<Preset, "custom">) {
     setPreset(value);
     setRange(rangeFor(value));
   }
 
-  function applyFilters() {
-    if (rangoInvalido) return;
+  function applyFilters(draft: FiltroDashboard) {
+    if (rangoInvalido(draft)) return;
     setRange({ fechaInicio: draft.fechaInicio, fechaFin: draft.fechaFin });
     setSucursalId(draft.sucursalId);
     setCategoriaId(draft.categoriaId);
@@ -619,7 +720,6 @@ export default function Dashboard() {
     setFilterOpen(false);
   }
 
-  /** Abre el módulo de Ventas con la sucursal y el periodo del dashboard. */
   function verVentasSucursal(nombre?: string) {
     if (!nombre || !can("registrarVentas")) return;
     const sucursal = sucursales.find((item) => item.nombre === nombre);
@@ -636,22 +736,9 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard">
-      {topbarSlot && data &&
-        createPortal(
-          <button className="updated" onClick={reload} title="Actualizar indicadores">
-            <RefreshCcw size={14} className={loading ? "spin" : ""} /> Generado {dateTime(data.generadoEn)}
-          </button>,
-          topbarSlot,
-        )}
+      <BotonActualizado data={data} loading={loading} onReload={reload} />
       <div className="filter-row no-print">
-        <div className="period-tabs" role="tablist">
-          {PRESETS.map((item) => (
-            <button key={item.value} className={preset === item.value ? "active" : ""} onClick={() => choosePreset(item.value)}>
-              {item.label}
-            </button>
-          ))}
-          {preset === "custom" && <button className="active">Personalizado</button>}
-        </div>
+        <PeriodTabs preset={preset} onChoose={choosePreset} />
         <div className="filter-actions">
           <Button disabled={!data} onClick={() => data && exportCsv(data, sucursalLabel, categoriaLabel)}>
             <Upload size={16} /> Exportar CSV
@@ -659,63 +746,23 @@ export default function Dashboard() {
           <Button variant="outline" disabled={!data} onClick={() => window.print()}>
             <Printer size={16} /> PDF
           </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setDraft({ ...range, sucursalId, categoriaId });
-              setFilterOpen(true);
-            }}
-          >
+          <Button variant="secondary" onClick={() => setFilterOpen(true)}>
             <SlidersHorizontal size={16} /> Filtrar
           </Button>
         </div>
       </div>
 
-      <div className="active-filters">
-        <span><CalendarDays size={14} /> {shortDate(range.fechaInicio)} – {shortDate(range.fechaFin)}</span>
-        <span><Store size={14} /> {sucursalLabel}</span>
-        <span><Tag size={14} /> {categoriaLabel}</span>
-        {(preset !== "mes" || sucursalId || categoriaId) && (
-          <button className="chip-clear no-print" onClick={clearFilters}>
-            <X size={13} /> Limpiar filtros
-          </button>
-        )}
-      </div>
+      <FiltrosActivos
+        range={range}
+        sucursalLabel={sucursalLabel}
+        categoriaLabel={categoriaLabel}
+        hayFiltros={preset !== "mes" || sucursalId != null || categoriaId != null}
+        onClear={clearFilters}
+      />
 
       <DashboardBody data={data} loading={loading} error={error} reload={reload} sucursalId={sucursalFiltro} onVerVentas={verVentasSucursal} />
 
-      <Modal
-        open={filterOpen}
-        onClose={() => setFilterOpen(false)}
-        title="Filtrar dashboard"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setFilterOpen(false)}>Cancelar</Button>
-            <Button onClick={applyFilters} disabled={rangoInvalido}>Aplicar filtros</Button>
-          </>
-        }
-      >
-        <div className="form-grid">
-          <label className="form-field">
-            <span>Fecha inicial</span>
-            <input type="date" value={draft.fechaInicio} max={draft.fechaFin} onChange={(e) => setDraft({ ...draft, fechaInicio: e.target.value })} />
-          </label>
-          <label className="form-field">
-            <span>Fecha final</span>
-            <input type="date" value={draft.fechaFin} min={draft.fechaInicio} max={toIsoDate(new Date())} onChange={(e) => setDraft({ ...draft, fechaFin: e.target.value })} />
-          </label>
-          <label className="form-field">
-            <span>Sucursal</span>
-            <SucursalSelect value={draft.sucursalId} onChange={(value) => setDraft({ ...draft, sucursalId: value })} />
-          </label>
-          <label className="form-field">
-            <span>Categoría</span>
-            <CategoriaSelect value={draft.categoriaId} onChange={(value) => setDraft({ ...draft, categoriaId: value })} />
-          </label>
-        </div>
-        {draft.fechaInicio > draft.fechaFin && <p className="field-error">La fecha inicial no puede ser posterior a la final.</p>}
-        <p className="field-hint">El periodo máximo es de 366 días. La granularidad (día, semana o mes) se ajusta según la duración.</p>
-      </Modal>
+      <FiltroModal open={filterOpen} inicial={inicial} onClose={() => setFilterOpen(false)} onApply={applyFilters} />
     </div>
   );
 }

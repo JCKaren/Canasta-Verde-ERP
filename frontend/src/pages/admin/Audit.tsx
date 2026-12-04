@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
 import { Fragment, useState } from "react";
 import { bitacoraApi } from "../../api/bitacora";
-import { AsyncContent, Card, Pagination, SearchInput, StatusBadge } from "../../components/ui";
+import { AsyncContent, Card, PaginacionDe, SearchInput, StatusBadge } from "../../components/ui";
 import { useApi, useDebounced } from "../../hooks/useApi";
 import type { TipoRegistro } from "../../types";
 import { addDays, dateTime, toIsoDate } from "../../utils/format";
@@ -72,7 +72,7 @@ export default function Audit() {
           </table>
         </div>
       </AsyncContent>
-      {list.data && <Pagination page={list.data.pagina} size={list.data.tamano} total={list.data.totalElementos} totalPages={list.data.totalPaginas} onChange={setPage} />}
+      <PaginacionDe pagina={list.data} onChange={setPage} />
     </Card>
   );
 }

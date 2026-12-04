@@ -57,49 +57,64 @@ function urlDeApi(path: string) {
   return url;
 }
 
-export async function request<T>(method: string, path: string, { body, params, auth = true }: Options = {}): Promise<T> {
+function construirQuery(params?: object) {
   const query = new URLSearchParams();
   Object.entries(params ?? {}).forEach(([key, value]: [string, QueryValue]) => {
-    if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
+    if (value != null && value !== "") query.set(key, String(value));
   });
-  const url = urlDeApi(path);
-  url.search = query.toString();
+  return query.toString();
+}
 
-  const token = getToken();
-  let response: Response;
+function cabeceras(body: unknown, auth: boolean): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const token = auth ? getToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function enviar(url: URL, method: string, body: unknown, auth: boolean) {
   try {
-    response = await fetch(url, {
+    return await fetch(url, {
       method,
-      headers: {
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: cabeceras(body, auth),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new ApiError({ estado: 0, codigo: "SIN_CONEXION", mensaje: "No fue posible conectar con el servidor" });
   }
+}
 
-  if (response.status === 401 && auth) {
-    clearSession();
-    sessionStorage.setItem("cv_auth_message", "Su sesión expiró, inicie sesión de nuevo");
-    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-  }
+function notificarSesionVencida() {
+  clearSession();
+  sessionStorage.setItem("cv_auth_message", "Su sesión expiró, inicie sesión de nuevo");
+  window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+}
 
-  if (!response.ok) {
-    const fallback: ApiErrorBody = {
-      estado: response.status,
-      codigo: response.status === 404 ? "RUTA_NO_ENCONTRADA" : "ERROR_INTERNO",
-      mensaje:
-        response.status === 404 ? "La ruta solicitada no existe" : "Ocurrió un error inesperado, intente más tarde",
-    };
-    const error = (await response.json().catch(() => fallback)) as Partial<ApiErrorBody>;
-    throw new ApiError({ ...fallback, ...error });
-  }
+function errorPorDefecto(status: number): ApiErrorBody {
+  if (status === 404) return { estado: status, codigo: "RUTA_NO_ENCONTRADA", mensaje: "La ruta solicitada no existe" };
+  return { estado: status, codigo: "ERROR_INTERNO", mensaje: "Ocurrió un error inesperado, intente más tarde" };
+}
 
+async function lanzarError(response: Response): Promise<never> {
+  const fallback = errorPorDefecto(response.status);
+  const error = (await response.json().catch(() => fallback)) as Partial<ApiErrorBody>;
+  throw new ApiError({ ...fallback, ...error });
+}
+
+async function leerCuerpo<T>(response: Response): Promise<T> {
   if (response.status === 204) return null as T;
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;
+}
+
+export async function request<T>(method: string, path: string, { body, params, auth = true }: Options = {}): Promise<T> {
+  const url = urlDeApi(path);
+  url.search = construirQuery(params);
+  const response = await enviar(url, method, body, auth);
+  if (response.status === 401 && auth) notificarSesionVencida();
+  if (!response.ok) await lanzarError(response);
+  return leerCuerpo<T>(response);
 }
 
 export function errorMessage(error: unknown) {

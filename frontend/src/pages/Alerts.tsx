@@ -10,7 +10,7 @@ import { useApi } from "../hooks/useApi";
 import type { AlertaStockResponse, EstadoAlerta } from "../types";
 import { dateTime, number, today } from "../utils/format";
 import { ESTADO_ALERTA_LABEL } from "../utils/labels";
-import { hasErrors, isInteger, type Errors } from "../utils/validation";
+import { hasErrors, isInteger, type Errors, mensajeDeError } from "../utils/validation";
 
 export default function Alerts() {
   const navigate = useNavigate();
@@ -124,7 +124,7 @@ function GenerarOrdenModal({ alerta, onClose, onCreated }: Readonly<{ alerta: Al
       onCreated(orden.id);
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible crear la orden");
+      setFormError(mensajeDeError(err, "No fue posible crear la orden"));
     } finally {
       setSaving(false);
     }

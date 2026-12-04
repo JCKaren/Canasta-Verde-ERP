@@ -31,3 +31,4 @@ jobs:
             -Dsonar.organization=jckaren
             -Dsonar.projectKey=JCKaren_Canasta-Verde-ERP
             -Dsonar.plsql.file.suffixes=pks,pkb
+            -Dsonar.exclusions=frontend/vite.config.ts

@@ -34,3 +34,13 @@ export function isMoney(value: string | number) {
 export const optional = (value: string) => (value.trim() === "" ? null : value.trim());
 
 export const hasErrors = (errors: Errors) => Object.keys(errors).length > 0;
+
+export function mensajeDeError(error: unknown, porDefecto: string) {
+  return error instanceof Error ? error.message : porDefecto;
+}
+
+export function errorCorreo(email: string) {
+  if (!email.trim()) return "El correo es obligatorio";
+  if (!isEmail(email.trim())) return "El correo no tiene un formato válido";
+  return null;
+}

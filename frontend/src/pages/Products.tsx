@@ -11,7 +11,7 @@ import { useToast } from "../context/ToastContext";
 import { useApi, useCategorias, useDebounced } from "../hooks/useApi";
 import type { ProductoResponse } from "../types";
 import { money, percent } from "../utils/format";
-import { hasErrors, isCodigoProducto, isMoney, type Errors } from "../utils/validation";
+import { hasErrors, isCodigoProducto, isMoney, type Errors, mensajeDeError } from "../utils/validation";
 
 export default function Products() {
   const { can } = useAuth();
@@ -148,26 +148,33 @@ function validarProducto(form: ProductoForm, precioMenor: boolean): Errors {
   return next;
 }
 
+const PRODUCTO_VACIO: ProductoForm = { codigo: "", nombre: "", categoriaId: "", proveedorId: "", costoUnitario: "", precioVenta: "", imagenUrl: "" };
+
+function formularioProducto(producto: ProductoResponse | null): ProductoForm {
+  if (!producto) return PRODUCTO_VACIO;
+  return {
+    codigo: producto.codigo,
+    nombre: producto.nombre,
+    categoriaId: String(producto.categoriaId),
+    proveedorId: String(producto.proveedorId),
+    costoUnitario: String(producto.costoUnitario),
+    precioVenta: String(producto.precioVenta),
+    imagenUrl: producto.imagenUrl ?? "",
+  };
+}
+
 function ProductModal({ open, producto, onClose, onSaved }: Readonly<{ open: boolean; producto: ProductoResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const categorias = useCategorias();
   const proveedores = useApi(() => proveedoresApi.buscar({ activo: true }), [], open);
-  const [form, setForm] = useState<ProductoForm>({ codigo: "", nombre: "", categoriaId: "", proveedorId: "", costoUnitario: "", precioVenta: "", imagenUrl: "" });
+  const [form, setForm] = useState<ProductoForm>(PRODUCTO_VACIO);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setForm({
-      codigo: producto?.codigo ?? "",
-      nombre: producto?.nombre ?? "",
-      categoriaId: producto ? String(producto.categoriaId) : "",
-      proveedorId: producto ? String(producto.proveedorId) : "",
-      costoUnitario: producto ? String(producto.costoUnitario) : "",
-      precioVenta: producto ? String(producto.precioVenta) : "",
-      imagenUrl: producto?.imagenUrl ?? "",
-    });
+    setForm(formularioProducto(producto));
     setErrors({});
     setFormError(null);
   }, [open, producto]);
@@ -200,7 +207,7 @@ function ProductModal({ open, producto, onClose, onSaved }: Readonly<{ open: boo
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible guardar el producto");
+      setFormError(mensajeDeError(err, "No fue posible guardar el producto"));
     } finally {
       setSaving(false);
     }

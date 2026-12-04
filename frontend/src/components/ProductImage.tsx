@@ -1,5 +1,6 @@
 import { ImagePlus, Link2, Package, Trash2 } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
+import { mensajeDeError } from "../utils/validation";
 
 const TIPOS = ["image/png", "image/jpeg", "image/webp"];
 const MAX_ARCHIVO = 8 * 1024 * 1024; // archivo original: 8 MB
@@ -65,7 +66,7 @@ export function ProductImageField({ value, onChange, error }: Readonly<{ value: 
       onChange(await redimensionarImagen(file));
       setModoUrl(false);
     } catch (err) {
-      setLocalError(err instanceof Error ? err.message : "No fue posible cargar la imagen");
+      setLocalError(mensajeDeError(err, "No fue posible cargar la imagen"));
     } finally {
       setProcesando(false);
     }

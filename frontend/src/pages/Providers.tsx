@@ -8,7 +8,7 @@ import { useToast } from "../context/ToastContext";
 import { useApi, useDebounced } from "../hooks/useApi";
 import type { ProveedorResponse } from "../types";
 import { initials } from "../utils/format";
-import { hasErrors, isEmail, isInteger, isNit, isPhone, optional, type Errors } from "../utils/validation";
+import { hasErrors, isEmail, isInteger, isNit, isPhone, optional, type Errors, mensajeDeError } from "../utils/validation";
 
 export default function Providers() {
   const { can } = useAuth();
@@ -135,23 +135,30 @@ function validarProveedor(form: ProveedorForm): Errors {
   return next;
 }
 
+const PROVEEDOR_VACIO: ProveedorForm = { nit: "", razonSocial: "", contacto: "", telefono: "", email: "", tiempoEntregaDias: "" };
+
+function formularioProveedor(proveedor: ProveedorResponse | null): ProveedorForm {
+  if (!proveedor) return PROVEEDOR_VACIO;
+  return {
+    nit: proveedor.nit,
+    razonSocial: proveedor.razonSocial,
+    contacto: proveedor.contacto ?? "",
+    telefono: proveedor.telefono ?? "",
+    email: proveedor.email ?? "",
+    tiempoEntregaDias: String(proveedor.tiempoEntregaDias),
+  };
+}
+
 function ProviderModal({ open, proveedor, onClose, onSaved }: Readonly<{ open: boolean; proveedor: ProveedorResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
-  const [form, setForm] = useState<ProveedorForm>({ nit: "", razonSocial: "", contacto: "", telefono: "", email: "", tiempoEntregaDias: "" });
+  const [form, setForm] = useState<ProveedorForm>(PROVEEDOR_VACIO);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setForm({
-      nit: proveedor?.nit ?? "",
-      razonSocial: proveedor?.razonSocial ?? "",
-      contacto: proveedor?.contacto ?? "",
-      telefono: proveedor?.telefono ?? "",
-      email: proveedor?.email ?? "",
-      tiempoEntregaDias: proveedor ? String(proveedor.tiempoEntregaDias) : "",
-    });
+    setForm(formularioProveedor(proveedor));
     setErrors({});
     setFormError(null);
   }, [open, proveedor]);
@@ -178,7 +185,7 @@ function ProviderModal({ open, proveedor, onClose, onSaved }: Readonly<{ open: b
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible guardar el proveedor");
+      setFormError(mensajeDeError(err, "No fue posible guardar el proveedor"));
     } finally {
       setSaving(false);
     }

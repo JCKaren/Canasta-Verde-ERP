@@ -15,6 +15,7 @@ import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "
 import { errorMessage } from "../api/client";
 import { TONE } from "../utils/labels";
 import { number } from "../utils/format";
+import type { PaginaResponse } from "../types";
 
 // ---------- Botones ----------
 
@@ -140,6 +141,11 @@ export function StatusBadge({ value, label }: Readonly<{ value: string; label?: 
  * Estado Activo/Inactivo que se cambia con un clic (reemplaza los botones "Activar"/"Desactivar").
  * Sin `onToggle` se muestra como una etiqueta normal (p. ej. sin permiso o el propio usuario).
  */
+const ESTADO_TOGGLE = {
+  true: { value: "ACTIVO", accion: "desactivar", trabajando: "Desactivando…", clase: "is-on" },
+  false: { value: "INACTIVO", accion: "activar", trabajando: "Activando…", clase: "is-off" },
+};
+
 export function StatusToggle({
   active,
   onToggle,
@@ -155,30 +161,31 @@ export function StatusToggle({
 }>) {
   const [working, setWorking] = useState(false);
   const label = active ? activeLabel : inactiveLabel;
-  const value = active ? "ACTIVO" : "INACTIVO";
-  if (!onToggle) return <StatusBadge value={value} label={label} />;
-  const accion = active ? "desactivar" : "activar";
-  const textoTrabajando = active ? "Desactivando…" : "Activando…";
+  const estado = ESTADO_TOGGLE[String(active) as "true" | "false"];
+  if (!onToggle) return <StatusBadge value={estado.value} label={label} />;
+  const accionar = async () => {
+    setWorking(true);
+    try {
+      await onToggle();
+    } finally {
+      setWorking(false);
+    }
+  };
   return (
     <button
       type="button"
       role="switch"
       aria-checked={active}
-      aria-label={`Estado: ${label}. Clic para ${accion}`}
-      title={`Clic para ${accion}`}
-      className={`status status-${TONE[value] ?? "gray"} status-toggle ${active ? "is-on" : "is-off"}`}
+      aria-label={`Estado: ${label}. Clic para ${estado.accion}`}
+      title={`Clic para ${estado.accion}`}
+      className={`status status-${TONE[estado.value]} status-toggle ${estado.clase}`}
       disabled={disabled || working}
-      onClick={async (event) => {
+      onClick={(event) => {
         event.stopPropagation();
-        setWorking(true);
-        try {
-          await onToggle();
-        } finally {
-          setWorking(false);
-        }
+        accionar().catch(() => undefined);
       }}
     >
-      {working ? textoTrabajando : label}
+      {working ? estado.trabajando : label}
     </button>
   );
 }
@@ -411,6 +418,11 @@ function useEscape(open: boolean, onClose: () => void) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [open, onClose]);
+}
+
+export function PaginacionDe({ pagina, onChange }: Readonly<{ pagina: PaginaResponse<unknown> | null; onChange: (page: number) => void }>) {
+  if (!pagina) return null;
+  return <Pagination page={pagina.pagina} size={pagina.tamano} total={pagina.totalElementos} totalPages={pagina.totalPaginas} onChange={onChange} />;
 }
 
 export function Modal({

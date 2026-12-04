@@ -6,7 +6,7 @@ import { AsyncContent, Button, Card, FormError, FormField, IconAction, Modal, St
 import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
 import type { SucursalResponse } from "../../types";
-import { hasErrors, type Errors } from "../../utils/validation";
+import { hasErrors, type Errors, mensajeDeError } from "../../utils/validation";
 
 export default function Branches() {
   const toast = useToast();
@@ -86,7 +86,7 @@ function BranchModal({ open, sucursal, onClose, onSaved }: Readonly<{ open: bool
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) setErrors(err.fieldErrors());
-      setFormError(err instanceof Error ? err.message : "No fue posible guardar");
+      setFormError(mensajeDeError(err, "No fue posible guardar"));
     } finally {
       setSaving(false);
     }

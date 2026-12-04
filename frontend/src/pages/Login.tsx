@@ -7,7 +7,22 @@ import { Button, FormError, FormField } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { can, homeFor } from "../utils/permissions";
 import { MAIN_MENU, ADMIN_MENU } from "../components/navigation";
-import { isEmail, type Errors } from "../utils/validation";
+import type { Rol } from "../types";
+import { type Errors, mensajeDeError, errorCorreo } from "../utils/validation";
+
+function validarLogin(email: string, password: string): Errors {
+  const next: Errors = {};
+  const correo = errorCorreo(email);
+  if (correo) next.email = correo;
+  if (!password) next.password = "La contraseña es obligatoria";
+  return next;
+}
+
+function rutaDeRegreso(from: string | undefined, rol: Rol) {
+  if (!from) return homeFor(rol);
+  const permitida = [...MAIN_MENU, ...ADMIN_MENU].some((item) => from.startsWith(item.to) && can(rol, item.permiso));
+  return permitida ? from : homeFor(rol);
+}
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
@@ -26,10 +41,7 @@ export default function Login() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const next: Errors = {};
-    if (!email.trim()) next.email = "El correo es obligatorio";
-    else if (!isEmail(email.trim())) next.email = "El correo no tiene un formato válido";
-    if (!password) next.password = "La contraseña es obligatoria";
+    const next = validarLogin(email, password);
     setErrors(next);
     setFormError(null);
     if (Object.keys(next).length) return;
@@ -37,15 +49,11 @@ export default function Login() {
     setLoading(true);
     try {
       const usuario = await login(email.trim(), password);
-      // Vuelve a la ruta que pidió antes del login si su rol puede verla.
       const from = (location.state as { from?: string } | null)?.from;
-      const allowed = [...MAIN_MENU, ...ADMIN_MENU].some(
-        (item) => from?.startsWith(item.to) && can(usuario.rol, item.permiso),
-      );
-      navigate(from && allowed ? from : homeFor(usuario.rol), { replace: true });
+      navigate(rutaDeRegreso(from, usuario.rol), { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.errores.length) setErrors(error.fieldErrors());
-      setFormError(error instanceof Error ? error.message : "No fue posible iniciar sesión");
+      setFormError(mensajeDeError(error, "No fue posible iniciar sesión"));
     } finally {
       setLoading(false);
     }
