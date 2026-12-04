@@ -5,7 +5,8 @@ import java.math.BigDecimal;
 
 public record ProductoResponse(Long id, String codigo, String nombre, Long categoriaId, String categoria,
                                Long proveedorId, String proveedor, BigDecimal costoUnitario,
-                               BigDecimal precioVenta, BigDecimal margenUnitario, boolean activo) {
+                               BigDecimal precioVenta, BigDecimal margenUnitario, String imagenUrl,
+                               boolean activo) {
 
     public static ProductoResponse from(Producto producto) {
         return new ProductoResponse(
@@ -19,6 +20,7 @@ public record ProductoResponse(Long id, String codigo, String nombre, Long categ
                 producto.getCostoUnitario(),
                 producto.getPrecioVenta(),
                 producto.calcularMargenUnitario(),
+                producto.getImagenUrl(),
                 producto.isActivo());
     }
 }

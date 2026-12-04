@@ -51,6 +51,10 @@ public class Producto {
     @Column(name = "precio_venta", nullable = false, precision = 14, scale = 2)
     private BigDecimal precioVenta;
 
+    /** URL o data URL de la imagen del producto (opcional). */
+    @Column(name = "imagen_url", columnDefinition = "TEXT")
+    private String imagenUrl;
+
     @Builder.Default
     @Column(nullable = false)
     private boolean activo = true;
