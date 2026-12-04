@@ -1,4 +1,4 @@
-import { Eye, EyeOff, LockKeyhole, Mail, ShoppingBasket } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
@@ -60,14 +60,9 @@ export default function Login() {
           <h1>Ventas, inventario y abastecimiento en un solo lugar</h1>
           <p>Cada venta actualiza el inventario de su sucursal y cada faltante genera una alerta de reposición.</p>
         </div>
-        <div className="basket-illustration" aria-hidden="true">
-          <div className="leaf leaf-one" />
-          <div className="leaf leaf-two" />
-          <ShoppingBasket />
-          <span className="fruit fruit-one" />
-          <span className="fruit fruit-two" />
-          <span className="fruit fruit-three" />
-        </div>
+        <figure className="login-photo">
+          <img src="/login-publi.webp" alt="Góndola de frutas y verduras frescas" />
+        </figure>
         <div className="location-pills">
           <span>Laureles</span>
           <span>Envigado</span>

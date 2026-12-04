@@ -11,10 +11,7 @@ export function Brand({ large = false }: { large?: boolean }) {
   return (
     <div className={`brand ${large ? "brand-large" : ""}`}>
       <span className="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none">
-          <path d="M4 10h16l-1.6 9.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8L4 10Z" fill="currentColor" />
-          <path d="M8 10 11 4M16 10l-3-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <img src="/logo.svg" alt="" />
       </span>
       <span className="brand-text">Canasta Verde</span>
     </div>
