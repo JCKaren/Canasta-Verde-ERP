@@ -31,5 +31,11 @@ public record ProductoRequest(
         @NotNull(message = "El precio de venta es obligatorio")
         @DecimalMin(value = "0.01", message = "El precio de venta debe ser mayor que cero")
         @Digits(integer = 12, fraction = 2)
-        BigDecimal precioVenta) {
+        BigDecimal precioVenta,
+
+        /* Opcional: https://..., /productos/archivo.jpg o data:image/(png|jpeg|webp);base64,... (máx. ~700 KB). */
+        @Size(max = 1_000_000, message = "La imagen es demasiado grande (máximo 700 KB)")
+        @Pattern(regexp = "^(https?://[^\\s]+|/[^\\s]+|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$",
+                message = "La imagen debe ser una URL válida o un archivo PNG, JPG o WEBP")
+        String imagenUrl) {
 }

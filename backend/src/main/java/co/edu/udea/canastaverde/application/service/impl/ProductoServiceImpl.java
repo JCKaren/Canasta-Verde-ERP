@@ -95,6 +95,7 @@ public class ProductoServiceImpl implements ProductoService {
         producto.setProveedor(proveedor);
         producto.setCostoUnitario(request.costoUnitario());
         producto.setPrecioVenta(request.precioVenta());
+        producto.setImagenUrl(request.imagenUrl() == null || request.imagenUrl().isBlank() ? null : request.imagenUrl().trim());
         producto.validarPrecio();
     }
 }
