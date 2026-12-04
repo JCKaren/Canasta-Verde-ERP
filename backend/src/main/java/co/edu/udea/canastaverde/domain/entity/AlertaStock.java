@@ -53,10 +53,10 @@ public class AlertaStock {
     @JoinColumn(name = "id_orden")
     private OrdenCompra ordenCompra;
 
-    public static AlertaStock generarPara(Inventario inventario) {
+    public static AlertaStock generarPara(Inventario inventario, LocalDateTime fecha) {
         return AlertaStock.builder()
                 .inventario(inventario)
-                .fecha(LocalDateTime.now())
+                .fecha(fecha)
                 .stockRegistrado(inventario.getStockActual())
                 .build();
     }

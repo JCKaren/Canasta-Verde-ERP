@@ -34,9 +34,7 @@ export default function Providers() {
   return (
     <div>
       <PageHeader
-        eyebrow="ABASTECIMIENTO"
         title="Proveedores"
-        description="Directorio de proveedores y tiempos de entrega."
       />
       <div className="provider-toolbar">
         <SearchInput value={texto} onChange={setTexto} placeholder="Buscar por razón social o NIT…" />
@@ -116,9 +114,30 @@ export default function Providers() {
   );
 }
 
-function ProviderModal({ open, proveedor, onClose, onSaved }: { open: boolean; proveedor: ProveedorResponse | null; onClose: () => void; onSaved: () => void }) {
+type ProveedorForm = {
+  nit: string;
+  razonSocial: string;
+  contacto: string;
+  telefono: string;
+  email: string;
+  tiempoEntregaDias: string;
+};
+
+function validarProveedor(form: ProveedorForm): Errors {
+  const next: Errors = {};
+  const nit = form.nit.trim();
+  if (!nit) next.nit = "El NIT es obligatorio";
+  else if (!isNit(nit)) next.nit = "El NIT debe tener el formato 900123456-7";
+  if (!form.razonSocial.trim()) next.razonSocial = "La razón social es obligatoria";
+  if (form.telefono.trim() && !isPhone(form.telefono.trim())) next.telefono = "El teléfono debe tener entre 7 y 15 dígitos";
+  if (form.email.trim() && !isEmail(form.email.trim())) next.email = "El correo no tiene un formato válido";
+  if (!isInteger(form.tiempoEntregaDias, 1, 60)) next.tiempoEntregaDias = "Debe ser un entero entre 1 y 60 días";
+  return next;
+}
+
+function ProviderModal({ open, proveedor, onClose, onSaved }: Readonly<{ open: boolean; proveedor: ProveedorResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
-  const [form, setForm] = useState({ nit: "", razonSocial: "", contacto: "", telefono: "", email: "", tiempoEntregaDias: "" });
+  const [form, setForm] = useState<ProveedorForm>({ nit: "", razonSocial: "", contacto: "", telefono: "", email: "", tiempoEntregaDias: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -139,13 +158,7 @@ function ProviderModal({ open, proveedor, onClose, onSaved }: { open: boolean; p
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const next: Errors = {};
-    if (!form.nit.trim()) next.nit = "El NIT es obligatorio";
-    else if (!isNit(form.nit.trim())) next.nit = "El NIT debe tener el formato 900123456-7";
-    if (!form.razonSocial.trim()) next.razonSocial = "La razón social es obligatoria";
-    if (form.telefono.trim() && !isPhone(form.telefono.trim())) next.telefono = "El teléfono debe tener entre 7 y 15 dígitos";
-    if (form.email.trim() && !isEmail(form.email.trim())) next.email = "El correo no tiene un formato válido";
-    if (!isInteger(form.tiempoEntregaDias, 1, 60)) next.tiempoEntregaDias = "Debe ser un entero entre 1 y 60 días";
+    const next = validarProveedor(form);
     setErrors(next);
     if (hasErrors(next)) return;
     const body = {

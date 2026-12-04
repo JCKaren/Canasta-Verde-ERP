@@ -6,7 +6,9 @@ COPY src ./src
 RUN mvn -q package -DskipTests
 
 FROM eclipse-temurin:21-jre
+RUN useradd --system --no-create-home --uid 1001 canasta
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
+USER canasta
 EXPOSE 9090
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

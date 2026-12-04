@@ -83,7 +83,7 @@ public class VentaServiceImpl implements VentaService {
                 throw new BusinessRuleException("El producto '%s' está inactivo".formatted(producto.getNombre()));
             }
             Inventario inventario = bloquearInventario(productoId, sucursal);
-            inventario.descontar(cantidad);
+            inventario.descontar(cantidad, LocalDateTime.now(clock));
             venta.agregarDetalle(producto, cantidad);
             afectados.add(inventario);
         });
@@ -135,7 +135,7 @@ public class VentaServiceImpl implements VentaService {
     }
 
     private void devolver(DetalleVenta detalle, Sucursal sucursal) {
-        bloquearInventario(detalle.getProducto().getId(), sucursal).reponer(detalle.getCantidad());
+        bloquearInventario(detalle.getProducto().getId(), sucursal).reponer(detalle.getCantidad(), LocalDateTime.now(clock));
     }
 
     private Inventario bloquearInventario(Long productoId, Sucursal sucursal) {

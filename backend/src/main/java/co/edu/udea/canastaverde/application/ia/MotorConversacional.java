@@ -29,6 +29,9 @@ import tools.jackson.databind.node.ObjectNode;
 @RequiredArgsConstructor
 public class MotorConversacional {
 
+    private static final String PARTES = "parts";
+    private static final String ERROR = "error";
+
     private final ClienteLlm clienteLlm;
     private final ObjectMapper mapper;
     private final IaProperties properties;
@@ -59,45 +62,61 @@ public class MotorConversacional {
                 return new ResultadoConversacion(sinRespuesta(), usadas);
             }
 
-            List<JsonNode> llamadas = new ArrayList<>();
-            StringBuilder texto = new StringBuilder();
-            for (JsonNode parte : contenidoModelo.path("parts")) {
-                if (parte.has("functionCall")) {
-                    llamadas.add(parte.get("functionCall"));
-                } else if (parte.has("text") && !parte.path("thought").asBoolean(false)) {
-                    texto.append(parte.get("text").asString());
-                }
-            }
-
+            List<JsonNode> llamadas = llamadasDeFuncion(contenidoModelo);
             if (llamadas.isEmpty()) {
-                String respuestaFinal = texto.toString().trim();
+                String respuestaFinal = textoDe(contenidoModelo);
                 return new ResultadoConversacion(respuestaFinal.isEmpty() ? sinRespuesta() : respuestaFinal, usadas);
             }
 
             // Se agrega el turno del modelo tal como llegó (conserva las firmas de pensamiento de Gemini 3)
             contenidos.add(contenidoModelo.deepCopy());
-            ObjectNode turnoFunciones = contenidos.addObject();
-            turnoFunciones.put("role", "user");
-            ArrayNode partesRespuesta = turnoFunciones.putArray("parts");
-            for (JsonNode llamada : llamadas) {
-                String nombre = llamada.path("name").asString();
-                usadas.add(nombre);
-                ObjectNode respuestaFuncion = partesRespuesta.addObject().putObject("functionResponse");
-                respuestaFuncion.put("name", nombre);
-                if (llamada.has("id")) {
-                    respuestaFuncion.put("id", llamada.get("id").asString());
-                }
-                respuestaFuncion.set("response", ejecutar(porNombre.get(nombre), nombre, llamada.path("args")));
-            }
+            responderLlamadas(contenidos, llamadas, porNombre, usadas);
         }
         log.warn("Se alcanzó el máximo de {} iteraciones de function calling", properties.maximoIteraciones());
         return new ResultadoConversacion(sinRespuesta(), usadas);
     }
 
+    private List<JsonNode> llamadasDeFuncion(JsonNode contenidoModelo) {
+        List<JsonNode> llamadas = new ArrayList<>();
+        for (JsonNode parte : contenidoModelo.path(PARTES)) {
+            if (parte.has("functionCall")) {
+                llamadas.add(parte.get("functionCall"));
+            }
+        }
+        return llamadas;
+    }
+
+    private String textoDe(JsonNode contenidoModelo) {
+        StringBuilder texto = new StringBuilder();
+        for (JsonNode parte : contenidoModelo.path(PARTES)) {
+            if (parte.has("text") && !parte.path("thought").asBoolean(false)) {
+                texto.append(parte.get("text").asString());
+            }
+        }
+        return texto.toString().trim();
+    }
+
+    private void responderLlamadas(ArrayNode contenidos, List<JsonNode> llamadas,
+                                   Map<String, Herramienta> porNombre, List<String> usadas) {
+        ObjectNode turnoFunciones = contenidos.addObject();
+        turnoFunciones.put("role", "user");
+        ArrayNode partesRespuesta = turnoFunciones.putArray(PARTES);
+        for (JsonNode llamada : llamadas) {
+            String nombre = llamada.path("name").asString();
+            usadas.add(nombre);
+            ObjectNode respuestaFuncion = partesRespuesta.addObject().putObject("functionResponse");
+            respuestaFuncion.put("name", nombre);
+            if (llamada.has("id")) {
+                respuestaFuncion.put("id", llamada.get("id").asString());
+            }
+            respuestaFuncion.set("response", ejecutar(porNombre.get(nombre), nombre, llamada.path("args")));
+        }
+    }
+
     public ObjectNode mensaje(String rol, String texto) {
         ObjectNode nodo = mapper.createObjectNode();
         nodo.put("role", rol);
-        nodo.putArray("parts").addObject().put("text", texto);
+        nodo.putArray(PARTES).addObject().put("text", texto);
         return nodo;
     }
 
@@ -108,7 +127,7 @@ public class MotorConversacional {
     private ObjectNode ejecutar(Herramienta herramienta, String nombre, JsonNode argumentos) {
         ObjectNode resultado = mapper.createObjectNode();
         if (herramienta == null) {
-            resultado.put("error", properties.respuesta().funcionInexistente().formatted(nombre));
+            resultado.put(ERROR, properties.respuesta().funcionInexistente().formatted(nombre));
             return resultado;
         }
         try {
@@ -116,10 +135,10 @@ public class MotorConversacional {
             resultado.set("resultado", mapper.valueToTree(datos));
         } catch (BusinessException e) {
             // Errores de negocio (sucursal inexistente, periodo inválido...) se devuelven al modelo para que los explique
-            resultado.put("error", e.getMessage());
+            resultado.put(ERROR, e.getMessage());
         } catch (RuntimeException e) {
             log.error("Fallo al ejecutar la herramienta {}", nombre, e);
-            resultado.put("error", properties.respuesta().errorEjecucion().formatted(nombre));
+            resultado.put(ERROR, properties.respuesta().errorEjecucion().formatted(nombre));
         }
         return resultado;
     }
@@ -130,7 +149,7 @@ public class MotorConversacional {
 
     private ObjectNode solicitud(String instruccionSistema, ArrayNode contenidos, List<Herramienta> herramientas) {
         ObjectNode solicitud = mapper.createObjectNode();
-        solicitud.putObject("systemInstruction").putArray("parts").addObject().put("text", instruccionSistema);
+        solicitud.putObject("systemInstruction").putArray(PARTES).addObject().put("text", instruccionSistema);
         solicitud.set("contents", contenidos);
         if (!herramientas.isEmpty()) {
             ArrayNode declaraciones = solicitud.putArray("tools").addObject().putArray("functionDeclarations");

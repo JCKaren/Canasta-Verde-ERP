@@ -57,12 +57,10 @@ export function Button({
 export function PageHeader({
   title,
   actions,
-}: {
-  eyebrow?: string;
+}: Readonly<{
   title?: string;
-  description?: ReactNode;
   actions?: ReactNode;
-}) {
+}>) {
   useEffect(() => {
     if (title) document.title = `${title} · Canasta Verde ERP`;
     return () => {
@@ -82,12 +80,12 @@ export function Card({
   className = "",
   title,
   action,
-}: {
+}: Readonly<{
   children: ReactNode;
   className?: string;
   title?: ReactNode;
   action?: ReactNode;
-}) {
+}>) {
   return (
     <section className={`card ${className}`}>
       {(title || action) && (
@@ -107,13 +105,13 @@ export function StatCard({
   detail,
   icon: Icon,
   tone = "yellow",
-}: {
+}: Readonly<{
   label: string;
   value: ReactNode;
   detail?: ReactNode;
   icon?: LucideIcon;
   tone?: "yellow" | "green" | "red" | "amber";
-}) {
+}>) {
   return (
     <div className={`stat-card stat-${tone}`}>
       {Icon && (
@@ -133,7 +131,7 @@ export function StatCard({
 // ---------- Indicadores ----------
 
 /** Badge de estado. `value` es la clave del enum (p. ej. "PENDIENTE") y `label` el texto visible. */
-export function StatusBadge({ value, label }: { value: string; label?: string }) {
+export function StatusBadge({ value, label }: Readonly<{ value: string; label?: string }>) {
   const tone = TONE[value] ?? "gray";
   return <span className={`status status-${tone}`}>{label ?? value}</span>;
 }
@@ -148,18 +146,19 @@ export function StatusToggle({
   activeLabel = "Activo",
   inactiveLabel = "Inactivo",
   disabled,
-}: {
+}: Readonly<{
   active: boolean;
-  onToggle?: () => unknown | Promise<unknown>;
+  onToggle?: () => unknown;
   activeLabel?: string;
   inactiveLabel?: string;
   disabled?: boolean;
-}) {
+}>) {
   const [working, setWorking] = useState(false);
   const label = active ? activeLabel : inactiveLabel;
   const value = active ? "ACTIVO" : "INACTIVO";
   if (!onToggle) return <StatusBadge value={value} label={label} />;
   const accion = active ? "desactivar" : "activar";
+  const textoTrabajando = active ? "Desactivando…" : "Activando…";
   return (
     <button
       type="button"
@@ -179,7 +178,7 @@ export function StatusToggle({
         }
       }}
     >
-      {working ? (active ? "Desactivando…" : "Activando…") : label}
+      {working ? textoTrabajando : label}
     </button>
   );
 }
@@ -199,7 +198,7 @@ export function IconAction({
   );
 }
 
-export function TrendPill({ value }: { value: number | null | undefined }) {
+export function TrendPill({ value }: Readonly<{ value: number | null | undefined }>) {
   if (value == null) return null;
   const positive = value >= 0;
   return (
@@ -212,11 +211,11 @@ export function TrendPill({ value }: { value: number | null | undefined }) {
 
 // ---------- Estados de carga ----------
 
-export function Skeleton({ className = "", height }: { className?: string; height?: number }) {
+export function Skeleton({ className = "", height }: Readonly<{ className?: string; height?: number }>) {
   return <div className={`skeleton ${className}`} style={height ? { height } : undefined} />;
 }
 
-export function LoadingRows({ rows = 6 }: { rows?: number }) {
+export function LoadingRows({ rows = 6 }: Readonly<{ rows?: number }>) {
   return (
     <div className="loading-rows">
       {Array.from({ length: rows }, (_, i) => (
@@ -226,7 +225,7 @@ export function LoadingRows({ rows = 6 }: { rows?: number }) {
   );
 }
 
-export function EmptyState({ title = "No hay información", text }: { title?: string; text?: string }) {
+export function EmptyState({ title = "No hay información", text }: Readonly<{ title?: string; text?: string }>) {
   return (
     <div className="empty-state">
       <div className="empty-icon">
@@ -238,7 +237,7 @@ export function EmptyState({ title = "No hay información", text }: { title?: st
   );
 }
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorState({ error, onRetry }: Readonly<{ error: unknown; onRetry?: () => void }>) {
   return (
     <div className="empty-state error-state">
       <div className="empty-icon">
@@ -264,7 +263,7 @@ export function AsyncContent({
   emptyTitle,
   emptyText,
   children,
-}: {
+}: Readonly<{
   loading: boolean;
   error: unknown;
   empty?: boolean;
@@ -272,7 +271,7 @@ export function AsyncContent({
   emptyTitle?: string;
   emptyText?: string;
   children: ReactNode;
-}) {
+}>) {
   if (loading) return <LoadingRows />;
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   if (empty) return <EmptyState title={emptyTitle} text={emptyText} />;
@@ -285,11 +284,11 @@ export function SearchInput({
   value,
   onChange,
   placeholder = "Buscar…",
-}: {
+}: Readonly<{
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-}) {
+}>) {
   return (
     <label className="search-input">
       <Search size={18} />
@@ -309,13 +308,13 @@ export function FormField({
   error,
   hint,
   required,
-}: {
+}: Readonly<{
   label: string;
   children: ReactNode;
   error?: string;
   hint?: string;
   required?: boolean;
-}) {
+}>) {
   return (
     <label className={`form-field ${error ? "has-error" : ""}`}>
       <span>
@@ -323,12 +322,13 @@ export function FormField({
         {required && <em> *</em>}
       </span>
       {children}
-      {error ? <small className="field-error">{error}</small> : hint ? <small className="field-hint">{hint}</small> : null}
+      {error && <small className="field-error">{error}</small>}
+      {!error && hint && <small className="field-hint">{hint}</small>}
     </label>
   );
 }
 
-export function FormError({ message }: { message?: string | null }) {
+export function FormError({ message }: Readonly<{ message?: string | null }>) {
   if (!message) return null;
   return (
     <div className="form-error">
@@ -343,11 +343,11 @@ export function Tabs<T extends string>({
   value,
   onChange,
   options,
-}: {
+}: Readonly<{
   value: T;
   onChange: (value: T) => void;
   options: { value: T; label: string; count?: number }[];
-}) {
+}>) {
   return (
     <div className="tabs-line" role="tablist">
       {options.map((option) => (
@@ -372,13 +372,13 @@ export function Pagination({
   total,
   totalPages,
   onChange,
-}: {
+}: Readonly<{
   page: number;
   size: number;
   total: number;
   totalPages: number;
   onChange: (page: number) => void;
-}) {
+}>) {
   if (total === 0) return null;
   const start = page * size + 1;
   const end = Math.min((page + 1) * size, total);
@@ -420,25 +420,20 @@ export function Modal({
   children,
   footer,
   wide = false,
-}: {
+}: Readonly<{
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
-}) {
+}>) {
   useEscape(open, onClose);
   if (!open) return null;
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <div
-        className={`modal ${wide ? "modal-wide" : ""}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+    <div className="modal-backdrop">
+      <button type="button" className="backdrop-close" onClick={onClose} aria-label="Cerrar" tabIndex={-1} />
+      <dialog open className={`modal ${wide ? "modal-wide" : ""}`} aria-modal="true" aria-label={title}>
         <div className="modal-heading">
           <h2>{title}</h2>
           <button onClick={onClose} aria-label="Cerrar">
@@ -447,7 +442,7 @@ export function Modal({
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-actions">{footer}</div>}
-      </div>
+      </dialog>
     </div>
   );
 }
@@ -458,24 +453,19 @@ export function Drawer({
   title,
   children,
   footer,
-}: {
+}: Readonly<{
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-}) {
+}>) {
   useEscape(open, onClose);
   if (!open) return null;
   return (
-    <div className="drawer-backdrop" role="presentation" onMouseDown={onClose}>
-      <aside
-        className="drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
+    <div className="drawer-backdrop">
+      <button type="button" className="backdrop-close" onClick={onClose} aria-label="Cerrar" tabIndex={-1} />
+      <dialog open className="drawer" aria-modal="true" aria-label={title}>
         <div className="modal-heading">
           <h2>{title}</h2>
           <button onClick={onClose} aria-label="Cerrar">
@@ -484,7 +474,7 @@ export function Drawer({
         </div>
         <div className="drawer-body">{children}</div>
         {footer && <div className="drawer-footer">{footer}</div>}
-      </aside>
+      </dialog>
     </div>
   );
 }
@@ -498,7 +488,7 @@ export function ConfirmDialog({
   loading = false,
   onConfirm,
   onClose,
-}: {
+}: Readonly<{
   open: boolean;
   title: string;
   message: ReactNode;
@@ -507,7 +497,7 @@ export function ConfirmDialog({
   loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;
-}) {
+}>) {
   return (
     <Modal
       open={open}
@@ -530,6 +520,6 @@ export function ConfirmDialog({
 }
 
 /** Etiqueta obligatoria en toda respuesta de IA (RNF-11). */
-export function AiLabel({ texto = "Generado por IA – requiere validación" }: { texto?: string | null }) {
+export function AiLabel({ texto = "Generado por IA – requiere validación" }: Readonly<{ texto?: string | null }>) {
   return <span className="ai-label">✦ {texto || "Generado por IA – requiere validación"}</span>;
 }

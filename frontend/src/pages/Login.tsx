@@ -88,7 +88,6 @@ export default function Login() {
                 autoComplete="username"
                 type="email"
                 maxLength={120}
-                autoFocus
               />
             </div>
           </FormField>

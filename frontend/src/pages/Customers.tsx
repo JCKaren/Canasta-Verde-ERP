@@ -27,9 +27,7 @@ export default function Customers() {
   return (
     <div>
       <PageHeader
-        eyebrow="CLIENTES"
         title="Clientes"
-        description="Clientes registrados y su historial de compras."
       />
       <Card className="list-card">
         <div className="list-toolbar">

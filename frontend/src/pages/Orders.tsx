@@ -33,7 +33,7 @@ const PAGE_SIZE = 20;
 const ESTADOS: EstadoOrden[] = ["PENDIENTE", "APROBADA", "RECIBIDA", "CANCELADA"];
 const ORIGEN_ICON: Record<OrigenOrden, typeof Hand> = { MANUAL: Hand, ALERTA: BellRing, AGENTE: Sparkles };
 
-function OrigenBadge({ origen }: { origen: OrigenOrden }) {
+function OrigenBadge({ origen }: Readonly<{ origen: OrigenOrden }>) {
   const Icon = ORIGEN_ICON[origen];
   return <span className="origin"><Icon size={14} />{ORIGEN_ORDEN_LABEL[origen]}</span>;
 }
@@ -78,9 +78,7 @@ export default function Orders() {
   return (
     <div>
       <PageHeader
-        eyebrow="ABASTECIMIENTO"
         title="Órdenes de compra"
-        description="Pedidos a proveedores: pendiente → aprobada → recibida, o cancelada."
       />
       <div className="tabs-row">
       <Tabs
@@ -136,7 +134,7 @@ export default function Orders() {
 
 // ---------- Detalle con acciones de estado (RF-10, RF-11) ----------
 
-function Timeline({ orden }: { orden: OrdenCompraResponse }) {
+function Timeline({ orden }: Readonly<{ orden: OrdenCompraResponse }>) {
   const pasos: EstadoOrden[] = ["PENDIENTE", "APROBADA", "RECIBIDA"];
   const actual = pasos.indexOf(orden.estado);
   return (
@@ -157,7 +155,19 @@ function Timeline({ orden }: { orden: OrdenCompraResponse }) {
 
 type Accion = "aprobar" | "recibir" | "cancelar";
 
-function OrderDetail({ id, onClose, onChanged }: { id: number | null; onClose: () => void; onChanged: () => void }) {
+const ACCIONES: Record<Accion, { titulo: string; confirmar: string; exito: (id: number) => string }> = {
+  aprobar: { titulo: "Aprobar orden", confirmar: "Aprobar", exito: (id) => `Orden OC-${id} aprobada` },
+  recibir: { titulo: "Recibir orden", confirmar: "Confirmar recepción", exito: (id) => `Orden OC-${id} recibida: el inventario se actualizó` },
+  cancelar: { titulo: "Cancelar orden", confirmar: "Cancelar orden", exito: (id) => `Orden OC-${id} cancelada` },
+};
+
+function ejecutarAccion(accion: Accion, id: number, fechaRecepcion: string) {
+  if (accion === "aprobar") return ordenesCompraApi.aprobar(id);
+  if (accion === "recibir") return ordenesCompraApi.recibir(id, fechaRecepcion || null);
+  return ordenesCompraApi.cancelar(id);
+}
+
+function OrderDetail({ id, onClose, onChanged }: Readonly<{ id: number | null; onClose: () => void; onChanged: () => void }>) {
   const { can } = useAuth();
   const toast = useToast();
   const detail = useApi(() => ordenesCompraApi.obtener(id!), [id], id != null);
@@ -174,16 +184,9 @@ function OrderDetail({ id, onClose, onChanged }: { id: number | null; onClose: (
     }
     setWorking(true);
     try {
-      const result =
-        accion === "aprobar"
-          ? await ordenesCompraApi.aprobar(orden.id)
-          : accion === "recibir"
-            ? await ordenesCompraApi.recibir(orden.id, fechaRecepcion || null)
-            : await ordenesCompraApi.cancelar(orden.id);
+      const result = await ejecutarAccion(accion, orden.id, fechaRecepcion);
       detail.setData(result);
-      toast.success(
-        accion === "aprobar" ? `Orden OC-${result.id} aprobada` : accion === "recibir" ? `Orden OC-${result.id} recibida: el inventario se actualizó` : `Orden OC-${result.id} cancelada`,
-      );
+      toast.success(ACCIONES[accion].exito(result.id));
       setAccion(null);
       onChanged();
     } catch (error) {
@@ -262,22 +265,9 @@ function OrderDetail({ id, onClose, onChanged }: { id: number | null; onClose: (
         onConfirm={ejecutar}
         loading={working}
         danger={accion === "cancelar"}
-        title={accion === "aprobar" ? "Aprobar orden" : accion === "recibir" ? "Recibir orden" : "Cancelar orden"}
-        confirmLabel={accion === "aprobar" ? "Aprobar" : accion === "recibir" ? "Confirmar recepción" : "Cancelar orden"}
-        message={
-          accion === "recibir" ? (
-            <>
-              <p>Las cantidades de la orden se sumarán al inventario de <b>{orden?.sucursal}</b>.</p>
-              <FormField label="Fecha de recepción" hint="Hoy o una fecha pasada.">
-                <input type="date" value={fechaRecepcion} max={today()} onChange={(e) => setFechaRecepcion(e.target.value)} />
-              </FormField>
-            </>
-          ) : accion === "aprobar" ? (
-            <p>¿Aprobar la orden <b>OC-{orden?.id}</b> por <b>{money(orden?.total)}</b> a {orden?.proveedor}?</p>
-          ) : (
-            <p>¿Cancelar la orden <b>OC-{orden?.id}</b>? Esta acción no se puede deshacer.</p>
-          )
-        }
+        title={ACCIONES[accion ?? "cancelar"].titulo}
+        confirmLabel={ACCIONES[accion ?? "cancelar"].confirmar}
+        message={<MensajeAccion accion={accion} orden={orden} fechaRecepcion={fechaRecepcion} onFecha={setFechaRecepcion} />}
       />
     </>
   );
@@ -285,9 +275,37 @@ function OrderDetail({ id, onClose, onChanged }: { id: number | null; onClose: (
 
 // ---------- Nueva orden manual (RF-09) ----------
 
-type Linea = { productoId: string; cantidad: string };
+type Linea = { uid: number; productoId: string; cantidad: string };
 
-function NewOrderModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: number) => void }) {
+let ultimaLinea = 0;
+function nuevaLinea(): Linea {
+  ultimaLinea += 1;
+  return { uid: ultimaLinea, productoId: "", cantidad: "1" };
+}
+
+function MensajeAccion({
+  accion,
+  orden,
+  fechaRecepcion,
+  onFecha,
+}: Readonly<{ accion: Accion | null; orden?: OrdenCompraResponse | null; fechaRecepcion: string; onFecha: (fecha: string) => void }>) {
+  if (accion === "recibir") {
+    return (
+      <>
+        <p>Las cantidades de la orden se sumarán al inventario de <b>{orden?.sucursal}</b>.</p>
+        <FormField label="Fecha de recepción" hint="Hoy o una fecha pasada.">
+          <input type="date" value={fechaRecepcion} max={today()} onChange={(e) => onFecha(e.target.value)} />
+        </FormField>
+      </>
+    );
+  }
+  if (accion === "aprobar") {
+    return <p>¿Aprobar la orden <b>OC-{orden?.id}</b> por <b>{money(orden?.total)}</b> a {orden?.proveedor}?</p>;
+  }
+  return <p>¿Cancelar la orden <b>OC-{orden?.id}</b>? Esta acción no se puede deshacer.</p>;
+}
+
+function NewOrderModal({ open, onClose, onCreated }: Readonly<{ open: boolean; onClose: () => void; onCreated: (id: number) => void }>) {
   const toast = useToast();
   const { user, restringido } = useAuth();
   const sucursales = useSucursales(true);
@@ -295,7 +313,7 @@ function NewOrderModal({ open, onClose, onCreated }: { open: boolean; onClose: (
   const [proveedorId, setProveedorId] = useState("");
   const [sucursalId, setSucursalId] = useState("");
   const [fechaEsperada, setFechaEsperada] = useState("");
-  const [lineas, setLineas] = useState<Linea[]>([{ productoId: "", cantidad: "1" }]);
+  const [lineas, setLineas] = useState<Linea[]>(() => [nuevaLinea()]);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -307,7 +325,7 @@ function NewOrderModal({ open, onClose, onCreated }: { open: boolean; onClose: (
     setProveedorId("");
     setSucursalId(restringido ? String(user?.sucursalId ?? "") : "");
     setFechaEsperada("");
-    setLineas([{ productoId: "", cantidad: "1" }]);
+    setLineas([nuevaLinea()]);
     setErrors({});
     setFormError(null);
   }, [open, restringido, user]);
@@ -315,7 +333,7 @@ function NewOrderModal({ open, onClose, onCreated }: { open: boolean; onClose: (
   // Los productos dependen del proveedor: al cambiarlo se reinician las líneas.
   function changeProveedor(value: string) {
     setProveedorId(value);
-    setLineas([{ productoId: "", cantidad: "1" }]);
+    setLineas([nuevaLinea()]);
     const p = proveedores.data?.find((x) => String(x.id) === value);
     setFechaEsperada(p ? toIsoDate(addDays(new Date(), p.tiempoEntregaDias)) : "");
   }
@@ -383,7 +401,7 @@ function NewOrderModal({ open, onClose, onCreated }: { open: boolean; onClose: (
         ) : (
           <div className="order-lines">
             {lineas.map((linea, index) => (
-              <div className="order-line" key={index}>
+              <div className="order-line" key={linea.uid}>
                 <select value={linea.productoId} onChange={(e) => setLineas(lineas.map((l, i) => (i === index ? { ...l, productoId: e.target.value } : l)))} aria-label="Producto">
                   <option value="">Seleccione un producto</option>
                   {(productos.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.nombre}</option>)}
@@ -396,7 +414,7 @@ function NewOrderModal({ open, onClose, onCreated }: { open: boolean; onClose: (
                 <button type="button" className="icon-button" disabled={lineas.length === 1} onClick={() => setLineas(lineas.filter((_, i) => i !== index))} aria-label="Quitar línea"><Trash2 size={16} /></button>
               </div>
             ))}
-            <Button variant="ghost" size="sm" disabled={lineas.length >= 100} onClick={() => setLineas([...lineas, { productoId: "", cantidad: "1" }])}><Plus size={15} /> Agregar producto</Button>
+            <Button variant="ghost" size="sm" disabled={lineas.length >= 100} onClick={() => setLineas([...lineas, nuevaLinea()])}><Plus size={15} /> Agregar producto</Button>
           </div>
         )}
         {errors.items && <p className="field-error">{errors.items}</p>}

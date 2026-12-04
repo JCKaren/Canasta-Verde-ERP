@@ -3,7 +3,14 @@
 
 export type Errors = Record<string, string>;
 
-export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+export const isEmail = (value: string) => {
+  if (/\s/.test(value)) return false;
+  const partes = value.split("@");
+  if (partes.length !== 2) return false;
+  const [usuario, dominio] = partes;
+  const punto = dominio.lastIndexOf(".");
+  return usuario.length > 0 && punto > 0 && punto < dominio.length - 1;
+};
 export const isPhone = (value: string) => /^\+?\d{7,15}$/.test(value);
 export const isDocumento = (value: string) => /^\d{5,20}$/.test(value);
 export const isNit = (value: string) => /^\d{6,12}-\d$/.test(value);

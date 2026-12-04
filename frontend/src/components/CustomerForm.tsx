@@ -12,12 +12,12 @@ export default function CustomerFormModal({
   cliente,
   onClose,
   onSaved,
-}: {
+}: Readonly<{
   open: boolean;
   cliente?: ClienteResponse | null;
   onClose: () => void;
   onSaved: (cliente: ClienteResponse) => void;
-}) {
+}>) {
   const toast = useToast();
   const [form, setForm] = useState({ documento: "", nombre: "", telefono: "", email: "" });
   const [errors, setErrors] = useState<Errors>({});

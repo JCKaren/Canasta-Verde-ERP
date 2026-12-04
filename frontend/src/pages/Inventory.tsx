@@ -43,7 +43,7 @@ function useFiltroRotacion() {
 }
 
 /** Menú de tres puntos con filtros que se marcan o desmarcan. */
-function FiltrosMenu({ opciones }: { opciones: { label: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }[] }) {
+function FiltrosMenu({ opciones }: Readonly<{ opciones: { label: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }[] }>) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const activos = opciones.filter((o) => o.checked).length;
@@ -75,9 +75,9 @@ function FiltrosMenu({ opciones }: { opciones: { label: string; checked: boolean
         {activos > 0 && <b>{activos}</b>}
       </button>
       {open && (
-        <div className="filter-menu-panel" role="menu">
+        <div className="filter-menu-panel">
           {opciones.map((o) => (
-            <label key={o.label} className={`switch-label ${o.disabled ? "is-disabled" : ""}`} role="menuitemcheckbox" aria-checked={o.checked}>
+            <label key={o.label} className={`switch-label ${o.disabled ? "is-disabled" : ""}`}>
               <input type="checkbox" checked={o.checked} disabled={o.disabled} onChange={(e) => o.onChange(e.target.checked)} />
               {o.label}
             </label>
@@ -133,7 +133,8 @@ export default function Inventory() {
   );
 
   function exportar() {
-    const nombre = rotacion.ids ? "reporte_baja_rotacion" : soloBajoMinimo ? "reporte_inventario_critico" : "reporte_inventario";
+    let nombre = soloBajoMinimo ? "reporte_inventario_critico" : "reporte_inventario";
+    if (rotacion.ids) nombre = "reporte_baja_rotacion";
     downloadCsv(`${nombre}_${today()}`, [
       ["Código", "Producto", "Categoría", "Sucursal", "Stock actual", "Stock mínimo", "Estado", "Actualizado"],
       ...rows.map((r) => [r.codigo, r.producto, r.categoria, r.sucursal, r.stockActual, r.stockMinimo, estadoDe(r).label, r.fechaActualizacion]),
@@ -214,7 +215,7 @@ export default function Inventory() {
   );
 }
 
-function StockMinimoModal({ item, onClose, onSaved }: { item: InventarioResponse | null; onClose: () => void; onSaved: () => void }) {
+function StockMinimoModal({ item, onClose, onSaved }: Readonly<{ item: InventarioResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -247,7 +248,7 @@ function StockMinimoModal({ item, onClose, onSaved }: { item: InventarioResponse
         <form onSubmit={submit} noValidate>
           <p className="modal-intro"><b>{item.producto}</b> · {item.sucursal}<br />Stock actual: {number(item.stockActual)}</p>
           <FormField label="Stock mínimo" required error={error ?? undefined} hint="Si el stock queda por debajo de este valor se genera una alerta de reposición.">
-            <input value={value} inputMode="numeric" onChange={(e) => setValue(e.target.value)} autoFocus />
+            <input value={value} inputMode="numeric" onChange={(e) => setValue(e.target.value)} />
           </FormField>
           <div className="modal-actions">
             <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
@@ -259,7 +260,7 @@ function StockMinimoModal({ item, onClose, onSaved }: { item: InventarioResponse
   );
 }
 
-function RegistrarModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+function RegistrarModal({ open, onClose, onSaved }: Readonly<{ open: boolean; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const { user, restringido } = useAuth();
   const sucursales = useSucursales(true);

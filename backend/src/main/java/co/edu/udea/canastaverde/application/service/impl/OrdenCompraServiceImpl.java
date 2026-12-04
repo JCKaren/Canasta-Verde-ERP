@@ -176,13 +176,15 @@ public class OrdenCompraServiceImpl implements OrdenCompraService {
     }
 
     private void reponer(DetalleOrden detalle, Sucursal sucursal) {
+        LocalDateTime ahora = LocalDateTime.now(clock);
         Inventario inventario = inventarioRepository
                 .findByProductoIdAndSucursalId(detalle.getProducto().getId(), sucursal.getId())
                 .orElseGet(() -> inventarioRepository.save(Inventario.builder()
                         .producto(detalle.getProducto())
                         .sucursal(sucursal)
+                        .fechaActualizacion(ahora)
                         .build()));
-        inventario.reponer(detalle.getCantidad());
+        inventario.reponer(detalle.getCantidad(), ahora);
     }
 
     private Usuario usuarioActual() {

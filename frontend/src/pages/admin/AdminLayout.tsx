@@ -14,7 +14,7 @@ export default function AdminLayout() {
 
   return (
     <div>
-      <PageHeader eyebrow="CONFIGURACIÓN" title="Administración" description="Sucursales, categorías, usuarios y bitácora de operaciones." />
+      <PageHeader title="Administración" />
       <div className="admin-layout">
         <aside className="admin-nav">
           {items.map(({ to, label, icon: Icon }) => (

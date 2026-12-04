@@ -47,6 +47,12 @@ function iaError(error: unknown) {
   return IA_NO_DISPONIBLE;
 }
 
+function vistaInicial(completo: boolean, solicitada: string | null): Vista {
+  if (!completo) return "inventario";
+  if (solicitada === "chat" || solicitada === "inventario" || solicitada === "comercial") return solicitada;
+  return "chat";
+}
+
 /**
  * Asistente IA. Según los requisitos: el gerente usa el chatbot y los dos agentes;
  * el comprador usa el agente de inventario, porque aprueba los borradores de orden que este genera.
@@ -57,18 +63,12 @@ export default function Assistant() {
   // El dashboard enlaza a una pestaña concreta con ?vista=chat|inventario|comercial
   const [params] = useSearchParams();
   const solicitada = params.get("vista");
-  const [vista, setVista] = useState<Vista>(
-    completo && (solicitada === "chat" || solicitada === "inventario" || solicitada === "comercial")
-      ? solicitada
-      : completo ? "chat" : "inventario",
-  );
+  const [vista, setVista] = useState<Vista>(vistaInicial(completo, solicitada));
 
   return (
     <div>
       <PageHeader
-        eyebrow="INTELIGENCIA DE NEGOCIO"
         title="Asistente IA"
-        description={completo ? "Chatbot y agentes analistas de inventario y comercial." : "Agente analista de inventario."}
       />
       {completo && (
         <div className="tabs-row">
@@ -94,31 +94,40 @@ export default function Assistant() {
 // ---------- Texto redactado por la IA ----------
 
 /** Muestra el texto del modelo con párrafos, viñetas ("- " o "* ") y negritas (**texto**). */
-function TextoIa({ texto }: { texto: string }) {
+function TextoIa({ texto }: Readonly<{ texto: string }>) {
   const bloques: ReactNode[] = [];
-  let lista: string[] = [];
-  const negritas = (linea: string) =>
-    linea.split(/(\*\*[^*]+\*\*)/g).map((parte, i) =>
-      parte.startsWith("**") && parte.endsWith("**") ? <b key={i}>{parte.slice(2, -2)}</b> : <Fragment key={i}>{parte}</Fragment>,
-    );
+  let lista: { clave: number; texto: string }[] = [];
+  let siguienteClave = 0;
+  const negritas = (linea: string) => {
+    let posicion = 0;
+    return linea.split(/(\*\*[^*]+\*\*)/g).map((parte) => {
+      const clave = posicion;
+      posicion += parte.length;
+      return parte.startsWith("**") && parte.endsWith("**") ? <b key={clave}>{parte.slice(2, -2)}</b> : <Fragment key={clave}>{parte}</Fragment>;
+    });
+  };
   const cerrarLista = () => {
-    if (lista.length) bloques.push(<ul key={`l${bloques.length}`}>{lista.map((item, i) => <li key={i}>{negritas(item)}</li>)}</ul>);
+    if (lista.length) bloques.push(<ul key={`l${bloques.length}`}>{lista.map((item) => <li key={item.clave}>{negritas(item.texto)}</li>)}</ul>);
     lista = [];
   };
   texto.split("\n").forEach((cruda) => {
     const linea = cruda.trim();
     if (!linea) return cerrarLista();
-    const vineta = linea.match(/^([-*•]|\d+[.)])\s+(.*)$/);
-    if (vineta) return void lista.push(vineta[2]);
+    const vineta = /^([-*•]|\d+[.)])\s(.*)$/.exec(linea);
+    if (vineta) {
+      siguienteClave += 1;
+      lista.push({ clave: siguienteClave, texto: vineta[2].trim() });
+      return;
+    }
     cerrarLista();
-    const titulo = linea.match(/^#{1,4}\s+(.*)$/);
-    bloques.push(titulo ? <h4 key={`h${bloques.length}`}>{negritas(titulo[1])}</h4> : <p key={`p${bloques.length}`}>{negritas(linea)}</p>);
+    const titulo = /^#{1,4}\s(.*)$/.exec(linea);
+    bloques.push(titulo ? <h4 key={`h${bloques.length}`}>{negritas(titulo[1].trim())}</h4> : <p key={`p${bloques.length}`}>{negritas(linea)}</p>);
   });
   cerrarLista();
   return <div className="ia-text">{bloques}</div>;
 }
 
-function AnalisisCard({ analisis, titulo }: { analisis: AnalisisIa; titulo: string }) {
+function AnalisisCard({ analisis, titulo }: Readonly<{ analisis: AnalisisIa; titulo: string }>) {
   return (
     <Card className="ia-analysis">
       <div className="ia-analysis-head">
@@ -134,17 +143,17 @@ function AnalisisCard({ analisis, titulo }: { analisis: AnalisisIa; titulo: stri
   );
 }
 
-function Criterios({ criterios }: { criterios: string[] }) {
+function Criterios({ criterios }: Readonly<{ criterios: string[] }>) {
   if (!criterios.length) return null;
   return (
     <Card className="ia-section">
       <h3 className="section-title">Criterios del agente</h3>
-      <ul className="ia-criteria">{criterios.map((c, i) => <li key={i}>{c}</li>)}</ul>
+      <ul className="ia-criteria">{criterios.map((c) => <li key={c}>{c}</li>)}</ul>
     </Card>
   );
 }
 
-function TendenciaBadge({ tendencia, variacion }: { tendencia: Tendencia; variacion?: number | null }) {
+function TendenciaBadge({ tendencia, variacion }: Readonly<{ tendencia: Tendencia; variacion?: number | null }>) {
   return (
     <span className="trend-cell">
       <StatusBadge value={tendencia} label={TENDENCIA_LABEL[tendencia]} />
@@ -155,12 +164,18 @@ function TendenciaBadge({ tendencia, variacion }: { tendencia: Tendencia; variac
 
 // ---------- Chatbot (RF-12, RF-13) ----------
 
-type Mensaje = { from: "user" | "bot"; text: string; error?: boolean; etiqueta?: string; herramientas?: string[] };
+type Mensaje = { id: number; from: "user" | "bot"; text: string; error?: boolean; etiqueta?: string; herramientas?: string[] };
+
+let ultimoMensaje = 0;
+function nuevoMensaje(datos: Omit<Mensaje, "id">): Mensaje {
+  ultimoMensaje += 1;
+  return { id: ultimoMensaje, ...datos };
+}
 
 function Chatbot() {
   const { user } = useAuth();
-  const [messages, setMessages] = useState<Mensaje[]>([
-    { from: "bot", text: "Puedo responder preguntas sobre ventas, inventario, proveedores y KPI usando los datos del ERP. Si no tengo datos para responder, se lo diré." },
+  const [messages, setMessages] = useState<Mensaje[]>(() => [
+    nuevoMensaje({ from: "bot", text: "Puedo responder preguntas sobre ventas, inventario, proveedores y KPI usando los datos del ERP. Si no tengo datos para responder, se lo diré." }),
   ]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -169,6 +184,10 @@ function Chatbot() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, sending]);
+
+  function enviar(value = text) {
+    send(value).catch(() => undefined);
+  }
 
   async function send(value = text) {
     const pregunta = value.trim();
@@ -179,14 +198,14 @@ function Chatbot() {
       .filter((m) => !m.error)
       .slice(-20)
       .map((m) => ({ rol: m.from === "user" ? "usuario" : "asistente", texto: m.text.slice(0, 4000) }));
-    setMessages((m) => [...m, { from: "user", text: pregunta }]);
+    setMessages((m) => [...m, nuevoMensaje({ from: "user", text: pregunta })]);
     setText("");
     setSending(true);
     try {
       const r = await iaApi.chat(pregunta, historial);
-      setMessages((m) => [...m, { from: "bot", text: r.respuesta, etiqueta: r.etiqueta, herramientas: r.herramientasUsadas }]);
+      setMessages((m) => [...m, nuevoMensaje({ from: "bot", text: r.respuesta, etiqueta: r.etiqueta, herramientas: r.herramientasUsadas })]);
     } catch (error) {
-      setMessages((m) => [...m, { from: "bot", text: iaError(error), error: true }]);
+      setMessages((m) => [...m, nuevoMensaje({ from: "bot", text: iaError(error), error: true })]);
     } finally {
       setSending(false);
     }
@@ -200,7 +219,7 @@ function Chatbot() {
       </div>
       <div className="chat-messages">
         {messages.map((m, i) => (
-          <div key={i} className={`chat-message ${m.from} ${m.error ? "is-error" : ""}`}>
+          <div key={m.id} className={`chat-message ${m.from} ${m.error ? "is-error" : ""}`}>
             <span>{m.from === "bot" ? <Bot size={16} /> : initials(user?.nombre)}</span>
             <div>
               {m.from === "bot" && !m.error && i > 0 ? (
@@ -225,9 +244,9 @@ function Chatbot() {
         <div ref={endRef} />
       </div>
       <div className="quick-prompts">
-        {SUGERENCIAS.map((s) => <button key={s} onClick={() => send(s)} disabled={sending}>{s}</button>)}
+        {SUGERENCIAS.map((s) => <button key={s} onClick={() => enviar(s)} disabled={sending}>{s}</button>)}
       </div>
-      <form className="chat-input" onSubmit={(e: FormEvent) => { e.preventDefault(); send(); }}>
+      <form className="chat-input" onSubmit={(e: FormEvent) => { e.preventDefault(); enviar(); }}>
         <input value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="Escriba una pregunta sobre la operación…" aria-label="Pregunta" />
         <button type="submit" disabled={!text.trim() || sending} aria-label="Enviar"><Send size={18} /></button>
       </form>
@@ -295,7 +314,8 @@ function AgenteInventarioPanel() {
       setCreadas(ordenes);
       setSeleccion(new Set());
       setConfirmando(false);
-      toast.success(`Se ${ordenes.length === 1 ? "creó 1 orden" : `crearon ${ordenes.length} órdenes`} en estado Pendiente. Deben aprobarse antes de enviarse al proveedor.`);
+      const resumen = ordenes.length === 1 ? "creó 1 orden" : "crearon " + ordenes.length + " órdenes";
+      toast.success(`Se ${resumen} en estado Pendiente. Deben aprobarse antes de enviarse al proveedor.`);
     } catch (err) {
       toast.error(err);
     } finally {
@@ -465,7 +485,7 @@ function AgenteInventarioPanel() {
 
 // ---------- Agente comercial (RF-15) ----------
 
-function TablaTendencias({ titulo, productos, vacio }: { titulo: string; productos: TendenciaProducto[]; vacio: string }) {
+function TablaTendencias({ titulo, productos, vacio }: Readonly<{ titulo: string; productos: TendenciaProducto[]; vacio: string }>) {
   return (
     <Card className="ia-section">
       <h3 className="section-title">{titulo}</h3>

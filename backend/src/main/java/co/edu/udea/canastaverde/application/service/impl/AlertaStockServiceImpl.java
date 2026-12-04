@@ -1,5 +1,7 @@
 package co.edu.udea.canastaverde.application.service.impl;
 
+import java.time.LocalDateTime;
+import java.time.Clock;
 import co.edu.udea.canastaverde.application.dto.response.AlertaStockResponse;
 import co.edu.udea.canastaverde.application.service.AlertaStockService;
 import co.edu.udea.canastaverde.domain.config.BusinessProperties;
@@ -24,6 +26,7 @@ public class AlertaStockServiceImpl implements AlertaStockService {
     private final AlertaStockRepository alertaStockRepository;
     private final SucursalAccessPolicy sucursalAccessPolicy;
     private final BusinessProperties properties;
+    private final Clock clock;
 
     @Override
     @Transactional
@@ -31,7 +34,7 @@ public class AlertaStockServiceImpl implements AlertaStockService {
         if (!inventario.estaBajoMinimo() || alertaStockRepository.existsByInventarioIdAndEstado(inventario.getId(), EstadoAlerta.ABIERTA)) {
             return Optional.empty();
         }
-        return Optional.of(alertaStockRepository.save(AlertaStock.generarPara(inventario)));
+        return Optional.of(alertaStockRepository.save(AlertaStock.generarPara(inventario, LocalDateTime.now(clock))));
     }
 
     @Override

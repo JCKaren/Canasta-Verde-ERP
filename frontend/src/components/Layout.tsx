@@ -7,7 +7,7 @@ import { initials } from "../utils/format";
 import { ROL_LABEL } from "../utils/labels";
 import { ADMIN_MENU, MAIN_MENU } from "./navigation";
 
-export function Brand({ large = false }: { large?: boolean }) {
+export function Brand({ large = false }: Readonly<{ large?: boolean }>) {
   return (
     <div className={`brand ${large ? "brand-large" : ""}`}>
       <span className="brand-mark" aria-hidden="true">
@@ -25,11 +25,12 @@ function useOpenAlerts(enabled: boolean, sucursalId: number | null) {
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    const load = () =>
+    const load = () => {
       alertasApi
         .buscar({ estado: "ABIERTA", sucursalId })
         .then((list) => active && setCount(list.length))
         .catch(() => undefined);
+    };
     load();
     const timer = window.setInterval(load, 120_000);
     // Las ventas y las órdenes generadas desde alertas avisan para refrescar el contador.
@@ -87,7 +88,7 @@ export default function Layout() {
       <button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Abrir menú">
         <Menu />
       </button>
-      {mobileOpen && <div className="sidebar-overlay" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && <button type="button" className="sidebar-overlay" onClick={() => setMobileOpen(false)} aria-label="Cerrar menú" tabIndex={-1} />}
       <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
         <div className="sidebar-top">
           <Brand />

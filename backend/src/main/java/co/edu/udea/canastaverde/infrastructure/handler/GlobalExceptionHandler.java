@@ -31,6 +31,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final String VALIDACION = "VALIDACION";
+    private static final String DATOS_INVALIDOS = "La solicitud tiene datos inválidos";
     private static final String SOLICITUD_INVALIDA = "SOLICITUD_INVALIDA";
 
     private final Clock clock;
@@ -45,7 +46,7 @@ public class GlobalExceptionHandler {
         List<ErrorResponse.CampoError> errores = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> new ErrorResponse.CampoError(error.getField(), error.getDefaultMessage()))
                 .toList();
-        return responder(HttpStatus.BAD_REQUEST, VALIDACION, "La solicitud tiene datos inválidos", request, errores);
+        return responder(HttpStatus.BAD_REQUEST, VALIDACION, DATOS_INVALIDOS, request, errores);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
@@ -56,7 +57,7 @@ public class GlobalExceptionHandler {
                         .map(error -> new ErrorResponse.CampoError(
                                 resultado.getMethodParameter().getParameterName(), error.getDefaultMessage())))
                 .toList();
-        return responder(HttpStatus.BAD_REQUEST, VALIDACION, "La solicitud tiene datos inválidos", request, errores);
+        return responder(HttpStatus.BAD_REQUEST, VALIDACION, DATOS_INVALIDOS, request, errores);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -65,7 +66,7 @@ public class GlobalExceptionHandler {
                 .map(violacion -> new ErrorResponse.CampoError(violacion.getPropertyPath().toString(),
                         violacion.getMessage()))
                 .toList();
-        return responder(HttpStatus.BAD_REQUEST, VALIDACION, "La solicitud tiene datos inválidos", request, errores);
+        return responder(HttpStatus.BAD_REQUEST, VALIDACION, DATOS_INVALIDOS, request, errores);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

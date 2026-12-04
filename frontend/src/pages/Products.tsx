@@ -48,9 +48,7 @@ export default function Products() {
   return (
     <div>
       <PageHeader
-        eyebrow="CATÁLOGO"
         title="Productos"
-        description="Catálogo de productos con costo, precio de venta y margen. El precio nunca puede ser menor al costo."
       />
       <Card className="list-card">
         <div className="list-toolbar">
@@ -113,11 +111,48 @@ export default function Products() {
   );
 }
 
-function ProductModal({ open, producto, onClose, onSaved }: { open: boolean; producto: ProductoResponse | null; onClose: () => void; onSaved: () => void }) {
+type ProductoForm = {
+  codigo: string;
+  nombre: string;
+  categoriaId: string;
+  proveedorId: string;
+  costoUnitario: string;
+  precioVenta: string;
+  imagenUrl: string;
+};
+
+function errorDinero(valor: string, obligatorio: string) {
+  if (!valor.trim()) return obligatorio;
+  if (!isMoney(valor)) return "Debe ser mayor que cero, con máximo 2 decimales";
+  return null;
+}
+
+function errorCodigo(codigo: string) {
+  if (!codigo.trim()) return "El código es obligatorio";
+  if (!isCodigoProducto(codigo.trim())) return "Solo letras, números y guiones (3 a 30)";
+  return null;
+}
+
+function validarProducto(form: ProductoForm, precioMenor: boolean): Errors {
+  const next: Errors = {};
+  const codigo = errorCodigo(form.codigo);
+  if (codigo) next.codigo = codigo;
+  if (!form.nombre.trim()) next.nombre = "El nombre es obligatorio";
+  if (!form.categoriaId) next.categoriaId = "La categoría es obligatoria";
+  if (!form.proveedorId) next.proveedorId = "El proveedor es obligatorio";
+  const costo = errorDinero(form.costoUnitario, "El costo unitario es obligatorio");
+  if (costo) next.costoUnitario = costo;
+  const precio = errorDinero(form.precioVenta, "El precio de venta es obligatorio");
+  if (precio) next.precioVenta = precio;
+  else if (precioMenor) next.precioVenta = "El precio de venta debe ser mayor o igual al costo";
+  return next;
+}
+
+function ProductModal({ open, producto, onClose, onSaved }: Readonly<{ open: boolean; producto: ProductoResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const categorias = useCategorias();
   const proveedores = useApi(() => proveedoresApi.buscar({ activo: true }), [], open);
-  const [form, setForm] = useState({ codigo: "", nombre: "", categoriaId: "", proveedorId: "", costoUnitario: "", precioVenta: "", imagenUrl: "" });
+  const [form, setForm] = useState<ProductoForm>({ codigo: "", nombre: "", categoriaId: "", proveedorId: "", costoUnitario: "", precioVenta: "", imagenUrl: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -144,17 +179,7 @@ function ProductModal({ open, producto, onClose, onSaved }: { open: boolean; pro
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const next: Errors = {};
-    if (!form.codigo.trim()) next.codigo = "El código es obligatorio";
-    else if (!isCodigoProducto(form.codigo.trim())) next.codigo = "Solo letras, números y guiones (3 a 30)";
-    if (!form.nombre.trim()) next.nombre = "El nombre es obligatorio";
-    if (!form.categoriaId) next.categoriaId = "La categoría es obligatoria";
-    if (!form.proveedorId) next.proveedorId = "El proveedor es obligatorio";
-    if (!form.costoUnitario.trim()) next.costoUnitario = "El costo unitario es obligatorio";
-    else if (!isMoney(form.costoUnitario)) next.costoUnitario = "Debe ser mayor que cero, con máximo 2 decimales";
-    if (!form.precioVenta.trim()) next.precioVenta = "El precio de venta es obligatorio";
-    else if (!isMoney(form.precioVenta)) next.precioVenta = "Debe ser mayor que cero, con máximo 2 decimales";
-    else if (precioMenor) next.precioVenta = "El precio de venta debe ser mayor o igual al costo";
+    const next = validarProducto(form, precioMenor);
     setErrors(next);
     if (hasErrors(next)) return;
     const body = {

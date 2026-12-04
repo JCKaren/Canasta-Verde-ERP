@@ -41,6 +41,14 @@ import tools.jackson.databind.JsonNode;
 @RequiredArgsConstructor
 public class HerramientasChatbot {
 
+    private static final String FECHA_INICIO = "fechaInicio";
+    private static final String FECHA_FIN = "fechaFin";
+    private static final String SUCURSAL_ID = "sucursalId";
+    private static final String CATEGORIA_ID = "categoriaId";
+    private static final String TEXTO = "texto";
+    private static final String ESTADO = "estado";
+    private static final String NOMBRE = "nombre";
+
     private final DashboardService dashboardService;
     private final InventarioService inventarioService;
     private final OrdenCompraService ordenCompraService;
@@ -67,40 +75,40 @@ public class HerramientasChatbot {
                 new Herramienta("tendencias_productos",
                         "Compara las unidades vendidas por producto en el periodo frente al periodo anterior de igual duración y clasifica cada producto como CRECIENTE, ESTABLE, DECRECIENTE, NUEVO o SIN_VENTAS. Por defecto, últimos 30 días.",
                         objeto(filtroPeriodo(false)),
-                        argumentos -> agenteComercial.tendencias(fecha(argumentos, "fechaInicio"),
-                                fecha(argumentos, "fechaFin"), id(argumentos, "sucursalId"))),
+                        argumentos -> agenteComercial.tendencias(fecha(argumentos, FECHA_INICIO),
+                                fecha(argumentos, FECHA_FIN), id(argumentos, SUCURSAL_ID))),
                 new Herramienta("productos_riesgo_agotamiento",
                         "Inventario con stock actual por debajo del stock mínimo (incluye agotados) por sucursal. Responde '¿qué productos están en riesgo de agotamiento?'.",
                         objeto(sucursalYCategoria()),
-                        argumentos -> limitar(inventarioService.buscar(id(argumentos, "sucursalId"),
-                                id(argumentos, "categoriaId"), true, null))),
+                        argumentos -> limitar(inventarioService.buscar(id(argumentos, SUCURSAL_ID),
+                                id(argumentos, CATEGORIA_ID), true, null))),
                 new Herramienta("buscar_inventario",
                         "Busca existencias de un producto por nombre o código en las sucursales.",
                         objeto(Map.of(
-                                "texto", texto("Nombre o código del producto, p. ej. 'leche'"),
-                                "sucursalId", entero("Id de la sucursal (opcional)")), "texto"),
-                        argumentos -> limitar(inventarioService.buscar(id(argumentos, "sucursalId"), null, false,
-                                textoObligatorio(argumentos, "texto")))),
+                                TEXTO, texto("Nombre o código del producto, p. ej. 'leche'"),
+                                SUCURSAL_ID, entero("Id de la sucursal (opcional)")), TEXTO),
+                        argumentos -> limitar(inventarioService.buscar(id(argumentos, SUCURSAL_ID), null, false,
+                                textoObligatorio(argumentos, TEXTO)))),
                 new Herramienta("ordenes_compra",
                         "Órdenes de compra a proveedores con su proveedor, sucursal, estado, fecha esperada y total. Para 'pedidos pendientes' consulte los estados PENDIENTE (sin aprobar) y APROBADA (aprobada, aún no recibida).",
                         objeto(Map.of(
-                                "estado", opciones("Estado de la orden", "PENDIENTE", "APROBADA", "RECIBIDA", "CANCELADA"),
-                                "sucursalId", entero("Id de la sucursal (opcional)"))),
+                                ESTADO, opciones("Estado de la orden", "PENDIENTE", "APROBADA", "RECIBIDA", "CANCELADA"),
+                                SUCURSAL_ID, entero("Id de la sucursal (opcional)"))),
                         argumentos -> ordenes(argumentos)),
                 new Herramienta("recomendar_reposicion",
                         "Ejecuta el agente analista de inventario: prioriza los productos bajo el mínimo combinando el stock con la tendencia de ventas del agente comercial y sugiere cantidades. Úsala para '¿qué debo reponer primero?'.",
                         objeto(sucursalYCategoria()),
-                        argumentos -> agenteInventario.priorizar(id(argumentos, "sucursalId"),
-                                id(argumentos, "categoriaId"))));
+                        argumentos -> agenteInventario.priorizar(id(argumentos, SUCURSAL_ID),
+                                id(argumentos, CATEGORIA_ID))));
     }
 
     private Map<String, Object> catalogos() {
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("sucursales", sucursalRepository.findByActivaTrueOrderByNombre().stream()
-                .map(s -> fila("id", s.getId(), "nombre", s.getNombre(), "ciudad", s.getCiudad()))
+                .map(s -> fila("id", s.getId(), NOMBRE, s.getNombre(), "ciudad", s.getCiudad()))
                 .toList());
-        datos.put("categorias", categoriaRepository.findAll(Sort.by("nombre")).stream()
-                .map(c -> fila("id", c.getId(), "nombre", c.getNombre()))
+        datos.put("categorias", categoriaRepository.findAll(Sort.by(NOMBRE)).stream()
+                .map(c -> fila("id", c.getId(), NOMBRE, c.getNombre()))
                 .toList());
         return datos;
     }
@@ -122,7 +130,7 @@ public class HerramientasChatbot {
     private static Map<String, Object> resumirKpi(KpiResponse kpi) {
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("codigo", kpi.codigo());
-        datos.put("nombre", kpi.nombre());
+        datos.put(NOMBRE, kpi.nombre());
         datos.put("valor", kpi.valor());
         datos.put("unidad", kpi.unidad());
         datos.put("meta", kpi.meta());
@@ -147,11 +155,11 @@ public class HerramientasChatbot {
     }
 
     private Map<String, Object> ordenes(JsonNode argumentos) {
-        EstadoOrden estado = argumentos.hasNonNull("estado")
-                ? EstadoOrden.valueOf(argumentos.get("estado").asString().toUpperCase())
+        EstadoOrden estado = argumentos.hasNonNull(ESTADO)
+                ? EstadoOrden.valueOf(argumentos.get(ESTADO).asString().toUpperCase())
                 : null;
         PaginaResponse<OrdenCompraResponse> pagina = ordenCompraService.buscar(estado, null,
-                id(argumentos, "sucursalId"),
+                id(argumentos, SUCURSAL_ID),
                 PageRequest.of(0, properties.chatbot().maximoResultados(), Sort.by(Sort.Direction.DESC, "fechaCreacion")));
         Map<String, Object> datos = new LinkedHashMap<>();
         datos.put("totalOrdenes", pagina.totalElementos());
@@ -161,7 +169,7 @@ public class HerramientasChatbot {
             fila.put("id", orden.id());
             fila.put("proveedor", orden.proveedor());
             fila.put("sucursal", orden.sucursal());
-            fila.put("estado", orden.estado());
+            fila.put(ESTADO, orden.estado());
             fila.put("origen", orden.origen());
             fila.put("fechaCreacion", orden.fechaCreacion());
             fila.put("fechaEsperada", orden.fechaEsperada());
@@ -180,25 +188,25 @@ public class HerramientasChatbot {
     }
 
     private DashboardFiltro filtro(JsonNode argumentos) {
-        return new DashboardFiltro(fecha(argumentos, "fechaInicio"), fecha(argumentos, "fechaFin"),
-                id(argumentos, "sucursalId"), id(argumentos, "categoriaId"), null);
+        return new DashboardFiltro(fecha(argumentos, FECHA_INICIO), fecha(argumentos, FECHA_FIN),
+                id(argumentos, SUCURSAL_ID), id(argumentos, CATEGORIA_ID), null);
     }
 
     private static Map<String, Object> filtroPeriodo(boolean conCategoria) {
         Map<String, Object> propiedades = new LinkedHashMap<>();
-        propiedades.put("fechaInicio", texto("Fecha inicial en formato AAAA-MM-DD (opcional)"));
-        propiedades.put("fechaFin", texto("Fecha final en formato AAAA-MM-DD (opcional)"));
-        propiedades.put("sucursalId", entero("Id de la sucursal (opcional, por defecto todas)"));
+        propiedades.put(FECHA_INICIO, texto("Fecha inicial en formato AAAA-MM-DD (opcional)"));
+        propiedades.put(FECHA_FIN, texto("Fecha final en formato AAAA-MM-DD (opcional)"));
+        propiedades.put(SUCURSAL_ID, entero("Id de la sucursal (opcional, por defecto todas)"));
         if (conCategoria) {
-            propiedades.put("categoriaId", entero("Id de la categoría (opcional, por defecto todas)"));
+            propiedades.put(CATEGORIA_ID, entero("Id de la categoría (opcional, por defecto todas)"));
         }
         return propiedades;
     }
 
     private static Map<String, Object> sucursalYCategoria() {
         return Map.of(
-                "sucursalId", entero("Id de la sucursal (opcional, por defecto todas)"),
-                "categoriaId", entero("Id de la categoría (opcional)"));
+                SUCURSAL_ID, entero("Id de la sucursal (opcional, por defecto todas)"),
+                CATEGORIA_ID, entero("Id de la categoría (opcional)"));
     }
 
     LocalDate fecha(JsonNode argumentos, String campo) {

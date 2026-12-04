@@ -32,7 +32,10 @@ public class PeriodoResolver {
 
     private Periodo resolver(LocalDate desde, LocalDate hasta, LocalDate desdePorDefecto) {
         LocalDate fin = hasta == null ? hoy() : hasta;
-        LocalDate inicio = desde == null ? (desdePorDefecto.isAfter(fin) ? fin : desdePorDefecto) : desde;
+        LocalDate inicio = desde;
+        if (inicio == null) {
+            inicio = desdePorDefecto.isAfter(fin) ? fin : desdePorDefecto;
+        }
         Periodo periodo = new Periodo(inicio, fin);
         int maximo = properties.consultas().maximoDiasPeriodo();
         if (periodo.dias() > maximo) {

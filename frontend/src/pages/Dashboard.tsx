@@ -18,7 +18,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -152,7 +152,7 @@ function AiUsageCard() {
   );
 }
 
-function KpiDetail({ kpi }: { kpi: KpiResponse }) {
+function KpiDetail({ kpi }: Readonly<{ kpi: KpiResponse }>) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -184,7 +184,7 @@ function rotacionUrl(kpi: KpiResponse, sucursalId: number | null) {
   return `/inventario?${params.toString()}`;
 }
 
-function KpiCard({ kpi, action, children }: { kpi: KpiResponse; action?: ReactNode; children?: ReactNode }) {
+function KpiCard({ kpi, action, children }: Readonly<{ kpi: KpiResponse; action?: ReactNode; children?: ReactNode }>) {
   return (
     <Card className="kpi-card">
       <div className="kpi-top">
@@ -201,7 +201,7 @@ function KpiCard({ kpi, action, children }: { kpi: KpiResponse; action?: ReactNo
 }
 
 /** Tooltip de la dona: nombre de la categoría, valor y participación sobre el total. */
-function CategoryTooltip({ active, payload, total }: { active?: boolean; payload?: { name: string; value: number }[]; total: number }) {
+function CategoryTooltip({ active, payload, total }: Readonly<{ active?: boolean; payload?: { name: string; value: number }[]; total: number }>) {
   if (!active || !payload?.length) return null;
   const item = payload[0];
   return (
@@ -214,17 +214,17 @@ function CategoryTooltip({ active, payload, total }: { active?: boolean; payload
 }
 
 /** Botón de la esquina de una tarjeta de gráfico para alternar entre gráfico y tabla. */
-function ChartModeToggle({ tabla, onChange, chartIcon }: { tabla: boolean; onChange: (tabla: boolean) => void; chartIcon: ReactNode }) {
+function ChartModeToggle({ tabla, onChange, chartIcon }: Readonly<{ tabla: boolean; onChange: (tabla: boolean) => void; chartIcon: ReactNode }>) {
   return (
-    <div className="chart-mode no-print" role="group" aria-label="Modo de visualización">
+    <fieldset className="chart-mode no-print" aria-label="Modo de visualización">
       <button className={!tabla ? "active" : ""} onClick={() => onChange(false)} title="Ver gráfico" aria-pressed={!tabla}>{chartIcon}</button>
       <button className={tabla ? "active" : ""} onClick={() => onChange(true)} title="Ver tabla" aria-pressed={tabla}><Table2 size={15} /></button>
-    </div>
+    </fieldset>
   );
 }
 
 /** Tabla ordenada de una serie con su total y la participación de cada fila. */
-function SerieTable({ rows, columna, ordenar }: { rows: { etiqueta: string; valor: number }[]; columna: string; ordenar: boolean }) {
+function SerieTable({ rows, columna, ordenar }: Readonly<{ rows: { etiqueta: string; valor: number }[]; columna: string; ordenar: boolean }>) {
   const total = rows.reduce((sum, row) => sum + row.valor, 0);
   const sorted = ordenar ? [...rows].sort((a, b) => b.valor - a.valor) : rows;
   return (
@@ -246,7 +246,7 @@ function SerieTable({ rows, columna, ordenar }: { rows: { etiqueta: string; valo
   );
 }
 
-function MoneyTooltip({ active, payload, label }: { active?: boolean; payload?: { value: number }[]; label?: string }) {
+function MoneyTooltip({ active, payload, label }: Readonly<{ active?: boolean; payload?: { value: number }[]; label?: string }>) {
   if (!active || !payload?.length) return null;
   return (
     <div className="chart-tooltip">
@@ -254,6 +254,11 @@ function MoneyTooltip({ active, payload, label }: { active?: boolean; payload?: 
       <strong>{money(payload[0].value)}</strong>
     </div>
   );
+}
+
+function textoCumplimiento(cumple: boolean | null) {
+  if (cumple == null) return "Sin datos";
+  return cumple ? "Sí" : "No";
 }
 
 function exportCsv(data: DashboardResponse, sucursal: string, categoria: string) {
@@ -266,7 +271,7 @@ function exportCsv(data: DashboardResponse, sucursal: string, categoria: string)
     ["Generado", data.generadoEn],
     [],
     ["Código", "Indicador", "Valor", "Unidad", "Meta", "Cumple meta", "Interpretación"],
-    ...data.kpis.map((k) => [k.codigo, k.nombre, k.valor, k.unidad, k.meta, k.cumpleMeta == null ? "Sin datos" : k.cumpleMeta ? "Sí" : "No", k.interpretacion]),
+    ...data.kpis.map((k) => [k.codigo, k.nombre, k.valor, k.unidad, k.meta, textoCumplimiento(k.cumpleMeta), k.interpretacion]),
     [],
     ["Ventas por sucursal", "Valor"],
     ...g.ventasPorSucursal.map((s) => [s.etiqueta, s.valor]),
@@ -294,8 +299,291 @@ function DashboardSkeleton() {
   );
 }
 
+type KpiMap = Record<string, KpiResponse>;
+const SIN_VENTAS = "Sin ventas en el periodo";
+
+function KpiGrid({ kpi, sucursalId }: Readonly<{ kpi: KpiMap; sucursalId: number | null }>) {
+  const { can } = useAuth();
+  const ventas = kpi["KPI-1"];
+  const margen = kpi["KPI-2"];
+  const agotamiento = kpi["KPI-3"];
+  const rotacion = kpi["KPI-4"];
+  const pedidos = kpi["KPI-5"];
+  const clientes = kpi["KPI-6"];
+  const verRotacion = rotacion.valor != null && rotacion.valor > 0 && can("verInventario");
+  return (
+    <div className="kpi-grid">
+      <KpiCard kpi={ventas} action={<TrendPill value={ventas.detalle.crecimientoPorcentual} />}>
+        <p className="kpi-subtext">Ticket promedio {money(ventas.detalle.ticketPromedio)} · {number(ventas.detalle.numeroVentas)} ventas</p>
+      </KpiCard>
+      <KpiCard kpi={margen}>
+        <p className="kpi-subtext">Utilidad bruta {money(margen.detalle.utilidadBruta)}</p>
+      </KpiCard>
+      <KpiCard kpi={pedidos}>
+        <p className="kpi-subtext">{number(pedidos.detalle.ordenesEntregadasATiempo)} de {number(pedidos.detalle.ordenesQueDebianEntregarse)} órdenes a tiempo</p>
+      </KpiCard>
+      <KpiCard kpi={clientes} action={<TrendPill value={clientes.detalle.porcentajeRecurrentes} />}>
+        <p className="kpi-subtext">{number(clientes.valor)} recurrentes de {number(clientes.detalle.clientesConCompra)} clientes que compraron</p>
+      </KpiCard>
+      <KpiCard kpi={agotamiento}>
+        <p className="kpi-subtext">{number(agotamiento.detalle.registrosAgotados)} de {number(agotamiento.detalle.registrosInventario)} registros de inventario sin stock</p>
+      </KpiCard>
+      <KpiCard
+        kpi={rotacion}
+        action={
+          verRotacion ? (
+            <Link className="kpi-link" to={rotacionUrl(rotacion, sucursalId)}>
+              Ver productos <ArrowRight size={14} />
+            </Link>
+          ) : undefined
+        }
+      >
+        <p className="kpi-subtext">{percent(rotacion.detalle.porcentajeCatalogo)} del catálogo · menos de {rotacion.detalle.umbralUnidades} und. vendidas en {rotacion.detalle.ventanaDias} días</p>
+      </KpiCard>
+    </div>
+  );
+}
+
+function PeriodoChart({ data }: Readonly<{ data: DashboardResponse }>) {
+  const [tabla, setTabla] = useState(false);
+  const granularidad = data.graficos.granularidad ?? "DIA";
+  const serie = data.graficos.ventasPorPeriodo;
+  let contenido: ReactNode = <EmptyState title={SIN_VENTAS} />;
+  if (serie.length && tabla) {
+    contenido = (
+      <SerieTable
+        rows={serie.map((s) => ({ etiqueta: periodLabel(s.etiqueta, granularidad), valor: s.valor }))}
+        columna={GRANULARIDAD_LABEL[granularidad]}
+        ordenar={false}
+      />
+    );
+  } else if (serie.length) {
+    contenido = (
+      <ResponsiveContainer width="100%" height={280}>
+        <LineChart data={serie.map((s) => ({ ...s, label: periodLabel(s.etiqueta, granularidad) }))} margin={{ top: 20, right: 20, left: 4, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="#ECECEC" strokeDasharray="4 5" />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "#6B7280", fontSize: 12 }} dy={10} minTickGap={16} />
+          <YAxis tickLine={false} axisLine={false} tick={{ fill: "#6B7280", fontSize: 12 }} tickFormatter={compactMoney} width={72} />
+          <Tooltip content={<MoneyTooltip />} />
+          <Line type="monotone" dataKey="valor" stroke="#D9E52B" strokeWidth={3} dot={false} activeDot={{ r: 6, fill: "#E6F13A", stroke: "#12122B", strokeWidth: 3 }} />
+        </LineChart>
+      </ResponsiveContainer>
+    );
+  }
+  return (
+    <Card
+      className="chart-card"
+      title="Ventas por periodo"
+      action={<ChartModeToggle tabla={tabla} onChange={setTabla} chartIcon={<ChartColumn size={15} />} />}
+    >
+      {contenido}
+    </Card>
+  );
+}
+
+function CategoriaChart({ data }: Readonly<{ data: DashboardResponse }>) {
+  const [tabla, setTabla] = useState(false);
+  const serie = data.graficos.ventasPorCategoria;
+  const total = serie.reduce((sum, item) => sum + item.valor, 0);
+  let contenido: ReactNode = <EmptyState title={SIN_VENTAS} />;
+  if (total > 0 && tabla) {
+    contenido = <SerieTable rows={serie} columna="Categoría" ordenar />;
+  } else if (total > 0) {
+    contenido = (
+      <div className="donut-layout">
+        <div className="donut-wrap">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={serie}
+                dataKey="valor"
+                nameKey="etiqueta"
+                cx="50%"
+                cy="50%"
+                innerRadius="64%"
+                outerRadius="96%"
+                paddingAngle={2}
+                stroke="white"
+                strokeWidth={3}
+              >
+                {serie.map((item, index) => <Cell key={item.etiqueta} fill={DONUT_COLORS[index % DONUT_COLORS.length]} />)}
+              </Pie>
+              <Tooltip content={<CategoryTooltip total={total} />} wrapperStyle={{ zIndex: 5 }} />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="donut-center"><strong>{compactMoney(total)}</strong><span>Total</span></div>
+        </div>
+        <div className="donut-legend">
+          {serie.map((item, index) => (
+            <div key={item.etiqueta}>
+              <i style={{ background: DONUT_COLORS[index % DONUT_COLORS.length] }} />
+              <span>{item.etiqueta}</span>
+              <b>{percent((item.valor / total) * 100)}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Card
+      className="chart-card"
+      title="Ventas por categoría"
+      action={<ChartModeToggle tabla={tabla} onChange={setTabla} chartIcon={<ChartPie size={15} />} />}
+    >
+      {contenido}
+    </Card>
+  );
+}
+
+function SucursalChart({ data, onVerVentas }: Readonly<{ data: DashboardResponse; onVerVentas: (nombre?: string) => void }>) {
+  const { can } = useAuth();
+  const serie = data.graficos.ventasPorSucursal;
+  return (
+    <Card
+      className="chart-card"
+      title="Ventas por sucursal"
+      action={<div className="chart-legend"><span><i className="legend-yellow" />Ventas netas</span>{can("registrarVentas") && <small>Clic en una barra para ver sus ventas</small>}</div>}
+    >
+      {serie.length ? (
+        <ResponsiveContainer width="100%" height={270}>
+          <BarChart data={serie.map((s) => ({ ...s, label: s.etiqueta.replace("Canasta Verde ", "") }))} margin={{ top: 15, right: 15, left: 0, bottom: 0 }} maxBarSize={56}>
+            <CartesianGrid vertical={false} stroke="#ECECEC" strokeDasharray="4 5" />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "#4B5563", fontSize: 13 }} dy={9} />
+            <YAxis tickLine={false} axisLine={false} tick={{ fill: "#6B7280", fontSize: 12 }} tickFormatter={compactMoney} width={72} />
+            <Tooltip content={<MoneyTooltip />} cursor={{ fill: "#F7F8FA" }} />
+            <Bar
+              dataKey="valor"
+              radius={[6, 6, 0, 0]}
+              cursor={can("registrarVentas") ? "pointer" : undefined}
+              onClick={(entry: { payload?: { etiqueta?: string } }) => onVerVentas(entry?.payload?.etiqueta)}
+            >
+              {serie.map((item, index) => <Cell key={item.etiqueta} fill={BAR_COLORS[index % BAR_COLORS.length]} />)}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      ) : (
+        <EmptyState title={SIN_VENTAS} />
+      )}
+    </Card>
+  );
+}
+
+function InterpretacionCard({ interpretacion }: Readonly<{ interpretacion: string[] }>) {
+  return (
+    <Card className="interpretation-card" title="Interpretación">
+      <div className="insight-heading">
+        <span><Sparkles size={16} /></span>
+        <div><strong>Análisis del periodo</strong><small>Calculado a partir de los 6 KPI</small></div>
+      </div>
+      <ul>
+        {interpretacion.map((item, index) => (
+          <li className={index === 0 ? "primary-insight" : ""} key={item}>{item}</li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function TopProductosCard({ data }: Readonly<{ data: DashboardResponse }>) {
+  const productos = data.graficos.productosMasVendidos;
+  return (
+    <Card className="table-card" title="Productos más vendidos" action={<Link className="text-link" to="/productos">Ver catálogo</Link>}>
+      {productos.length ? (
+        <div className="table-scroll">
+          <table className="data-table compact">
+            <thead><tr><th>Código</th><th>Producto</th><th className="num">Unidades</th><th className="num">Total</th></tr></thead>
+            <tbody>
+              {productos.map((item) => (
+                <tr key={item.productoId}>
+                  <td><code>{item.codigo}</code></td>
+                  <td><strong>{item.producto}</strong></td>
+                  <td className="num">{number(item.unidades)}</td>
+                  <td className="amount">{money(item.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <EmptyState title={SIN_VENTAS} />
+      )}
+    </Card>
+  );
+}
+
+function RecientesCard({ sucursalId }: Readonly<{ sucursalId: number | null }>) {
+  const recientes = useApi(() => ventasApi.buscar({ size: 5, sort: "fecha,desc", sucursalId }), [sucursalId]);
+  return (
+    <Card className="recent-card" title="Ventas recientes" action={<Link className="text-link" to="/ventas">Ver todas</Link>}>
+      {recientes.data?.contenido.length ? (
+        <div className="recent-list">
+          {recientes.data.contenido.map((sale) => (
+            <div key={sale.id}>
+              <span className="sale-icon"><CircleDollarSign size={16} /></span>
+              <div><strong>Venta #{sale.id}</strong><small>{sale.sucursal.replace("Canasta Verde ", "")} · {dateTime(sale.fecha)}</small></div>
+              <b>{money(sale.total)}</b>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState title={recientes.loading ? "Cargando…" : "Sin ventas recientes"} />
+      )}
+    </Card>
+  );
+}
+
+function DashboardContent({
+  data,
+  loading,
+  sucursalId,
+  onVerVentas,
+}: Readonly<{ data: DashboardResponse; loading: boolean; sucursalId: number | null; onVerVentas: (nombre?: string) => void }>) {
+  const { can } = useAuth();
+  const kpi: KpiMap = Object.fromEntries(data.kpis.map((k) => [k.codigo, k]));
+  return (
+    <div className={loading ? "is-refreshing" : ""}>
+      <KpiGrid kpi={kpi} sucursalId={sucursalId} />
+      <div className="dashboard-grid">
+        <PeriodoChart data={data} />
+        <CategoriaChart data={data} />
+      </div>
+      <div className="dashboard-stack">
+        <SucursalChart data={data} onVerVentas={onVerVentas} />
+        <InterpretacionCard interpretacion={data.interpretacion} />
+      </div>
+      <div className={can("registrarVentas") ? "dashboard-grid" : "dashboard-block"}>
+        <TopProductosCard data={data} />
+        {can("registrarVentas") && <RecientesCard sucursalId={sucursalId} />}
+      </div>
+      <AiUsageCard />
+    </div>
+  );
+}
+
+function DashboardBody({
+  data,
+  loading,
+  error,
+  reload,
+  sucursalId,
+  onVerVentas,
+}: Readonly<{
+  data: DashboardResponse | null | undefined;
+  loading: boolean;
+  error: unknown;
+  reload: () => void;
+  sucursalId: number | null;
+  onVerVentas: (nombre?: string) => void;
+}>) {
+  if (loading && !data) return <DashboardSkeleton />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data?.kpis.some((k) => k.codigo === "KPI-1")) return <EmptyState title="Sin información para los filtros seleccionados" />;
+  return <DashboardContent data={data} loading={loading} sucursalId={sucursalId} onVerVentas={onVerVentas} />;
+}
+
 export default function Dashboard() {
-  const { can, restringido, user } = useAuth();
+  const { restringido, user, can } = useAuth();
   const [preset, setPreset] = useState<Preset>("mes");
   const [range, setRange] = useState(rangeFor("mes"));
   const [sucursalId, setSucursalId] = useState<number | null>(null);
@@ -305,26 +593,17 @@ export default function Dashboard() {
 
   const sucursales = useSucursales(true);
   const navigate = useNavigate();
-  const [periodoTabla, setPeriodoTabla] = useState(false);
-  const [categoriaTabla, setCategoriaTabla] = useState(false);
-  // El botón "Generado" se muestra en la barra superior (Layout deja un hueco #topbar-slot).
   const [topbarSlot, setTopbarSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setTopbarSlot(document.getElementById("topbar-slot")), []);
   const categorias = useCategorias();
 
-  const filtro = { ...range, sucursalId: restringido ? user?.sucursalId : sucursalId, categoriaId };
+  const sucursalFiltro = restringido ? (user?.sucursalId ?? null) : sucursalId;
+  const filtro = { ...range, sucursalId: sucursalFiltro, categoriaId };
   const { data, loading, error, reload } = useApi(() => dashboardApi.generar(filtro), [range.fechaInicio, range.fechaFin, sucursalId, categoriaId]);
-  const recientes = useApi(
-    () => ventasApi.buscar({ size: 5, sort: "fecha,desc", sucursalId: filtro.sucursalId }),
-    [sucursalId],
-    can("registrarVentas"),
-  );
 
   const sucursalLabel = restringido ? (user?.sucursal ?? "") : (sucursales.find((s) => s.id === sucursalId)?.nombre ?? "Todas las sucursales");
   const categoriaLabel = categorias.find((c) => c.id === categoriaId)?.nombre ?? "Todas las categorías";
-
-  const kpi = useMemo(() => Object.fromEntries((data?.kpis ?? []).map((k) => [k.codigo, k])), [data]);
-  const totalCategorias = (data?.graficos.ventasPorCategoria ?? []).reduce((sum, item) => sum + item.valor, 0);
+  const rangoInvalido = !draft.fechaInicio || !draft.fechaFin || draft.fechaInicio > draft.fechaFin;
 
   function choosePreset(value: Exclude<Preset, "custom">) {
     setPreset(value);
@@ -332,7 +611,7 @@ export default function Dashboard() {
   }
 
   function applyFilters() {
-    if (!draft.fechaInicio || !draft.fechaFin || draft.fechaInicio > draft.fechaFin) return;
+    if (rangoInvalido) return;
     setRange({ fechaInicio: draft.fechaInicio, fechaFin: draft.fechaFin });
     setSucursalId(draft.sucursalId);
     setCategoriaId(draft.categoriaId);
@@ -354,14 +633,6 @@ export default function Dashboard() {
     setCategoriaId(null);
     choosePreset("mes");
   }
-
-  const ventas = kpi["KPI-1"];
-  const margen = kpi["KPI-2"];
-  const agotamiento = kpi["KPI-3"];
-  const rotacion = kpi["KPI-4"];
-  const pedidos = kpi["KPI-5"];
-  const clientes = kpi["KPI-6"];
-  const granularidad = data?.graficos.granularidad ?? "DIA";
 
   return (
     <div className="dashboard">
@@ -411,202 +682,7 @@ export default function Dashboard() {
         )}
       </div>
 
-      {loading && !data ? (
-        <DashboardSkeleton />
-      ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
-      ) : data && ventas ? (
-        <div className={loading ? "is-refreshing" : ""}>
-          <div className="kpi-grid">
-            <KpiCard kpi={ventas} action={<TrendPill value={ventas.detalle.crecimientoPorcentual} />}>
-              <p className="kpi-subtext">Ticket promedio {money(ventas.detalle.ticketPromedio)} · {number(ventas.detalle.numeroVentas)} ventas</p>
-            </KpiCard>
-            <KpiCard kpi={margen}>
-              <p className="kpi-subtext">Utilidad bruta {money(margen.detalle.utilidadBruta)}</p>
-            </KpiCard>
-            <KpiCard kpi={pedidos}>
-              <p className="kpi-subtext">{number(pedidos.detalle.ordenesEntregadasATiempo)} de {number(pedidos.detalle.ordenesQueDebianEntregarse)} órdenes a tiempo</p>
-            </KpiCard>
-            <KpiCard kpi={clientes} action={<TrendPill value={clientes.detalle.porcentajeRecurrentes} />}>
-              <p className="kpi-subtext">{number(clientes.valor)} recurrentes de {number(clientes.detalle.clientesConCompra)} clientes que compraron</p>
-            </KpiCard>
-            <KpiCard kpi={agotamiento}>
-              <p className="kpi-subtext">{number(agotamiento.detalle.registrosAgotados)} de {number(agotamiento.detalle.registrosInventario)} registros de inventario sin stock</p>
-            </KpiCard>
-            <KpiCard
-              kpi={rotacion}
-              action={
-                rotacion.valor != null && rotacion.valor > 0 && can("verInventario") ? (
-                  <Link className="kpi-link" to={rotacionUrl(rotacion, filtro.sucursalId ?? null)}>
-                    Ver productos <ArrowRight size={14} />
-                  </Link>
-                ) : undefined
-              }
-            >
-              <p className="kpi-subtext">{percent(rotacion.detalle.porcentajeCatalogo)} del catálogo · menos de {rotacion.detalle.umbralUnidades} und. vendidas en {rotacion.detalle.ventanaDias} días</p>
-            </KpiCard>
-          </div>
-
-          <div className="dashboard-grid">
-            <Card
-              className="chart-card"
-              title="Ventas por periodo"
-              action={<ChartModeToggle tabla={periodoTabla} onChange={setPeriodoTabla} chartIcon={<ChartColumn size={15} />} />}
-            >
-              {data.graficos.ventasPorPeriodo.length && periodoTabla ? (
-                <SerieTable
-                  rows={data.graficos.ventasPorPeriodo.map((s) => ({ etiqueta: periodLabel(s.etiqueta, granularidad), valor: s.valor }))}
-                  columna={GRANULARIDAD_LABEL[granularidad]}
-                  ordenar={false}
-                />
-              ) : data.graficos.ventasPorPeriodo.length ? (
-                <ResponsiveContainer width="100%" height={280}>
-                  <LineChart data={data.graficos.ventasPorPeriodo.map((s) => ({ ...s, label: periodLabel(s.etiqueta, granularidad) }))} margin={{ top: 20, right: 20, left: 4, bottom: 0 }}>
-                    <CartesianGrid vertical={false} stroke="#ECECEC" strokeDasharray="4 5" />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "#6B7280", fontSize: 12 }} dy={10} minTickGap={16} />
-                    <YAxis tickLine={false} axisLine={false} tick={{ fill: "#6B7280", fontSize: 12 }} tickFormatter={compactMoney} width={72} />
-                    <Tooltip content={<MoneyTooltip />} />
-                    <Line type="monotone" dataKey="valor" stroke="#D9E52B" strokeWidth={3} dot={false} activeDot={{ r: 6, fill: "#E6F13A", stroke: "#12122B", strokeWidth: 3 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              ) : (
-                <EmptyState title="Sin ventas en el periodo" />
-              )}
-            </Card>
-
-            <Card
-              className="chart-card"
-              title="Ventas por categoría"
-              action={<ChartModeToggle tabla={categoriaTabla} onChange={setCategoriaTabla} chartIcon={<ChartPie size={15} />} />}
-            >
-              {totalCategorias > 0 && categoriaTabla ? (
-                <SerieTable rows={data.graficos.ventasPorCategoria} columna="Categoría" ordenar />
-              ) : totalCategorias > 0 ? (
-                <div className="donut-layout">
-                  <div className="donut-wrap">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={data.graficos.ventasPorCategoria}
-                          dataKey="valor"
-                          nameKey="etiqueta"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius="64%"
-                          outerRadius="96%"
-                          paddingAngle={2}
-                          stroke="white"
-                          strokeWidth={3}
-                        >
-                          {data.graficos.ventasPorCategoria.map((_, index) => <Cell key={index} fill={DONUT_COLORS[index % DONUT_COLORS.length]} />)}
-                        </Pie>
-                        <Tooltip content={<CategoryTooltip total={totalCategorias} />} wrapperStyle={{ zIndex: 5 }} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="donut-center"><strong>{compactMoney(totalCategorias)}</strong><span>Total</span></div>
-                  </div>
-                  <div className="donut-legend">
-                    {data.graficos.ventasPorCategoria.map((item, index) => (
-                      <div key={item.etiqueta}>
-                        <i style={{ background: DONUT_COLORS[index % DONUT_COLORS.length] }} />
-                        <span>{item.etiqueta}</span>
-                        <b>{percent((item.valor / totalCategorias) * 100)}</b>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <EmptyState title="Sin ventas en el periodo" />
-              )}
-            </Card>
-          </div>
-
-          <div className="dashboard-stack">
-            <Card
-              className="chart-card"
-              title="Ventas por sucursal"
-              action={<div className="chart-legend"><span><i className="legend-yellow" />Ventas netas</span>{can("registrarVentas") && <small>Clic en una barra para ver sus ventas</small>}</div>}
-            >
-              {data.graficos.ventasPorSucursal.length ? (
-                <ResponsiveContainer width="100%" height={270}>
-                  <BarChart data={data.graficos.ventasPorSucursal.map((s) => ({ ...s, label: s.etiqueta.replace("Canasta Verde ", "") }))} margin={{ top: 15, right: 15, left: 0, bottom: 0 }} maxBarSize={56}>
-                    <CartesianGrid vertical={false} stroke="#ECECEC" strokeDasharray="4 5" />
-                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "#4B5563", fontSize: 13 }} dy={9} />
-                    <YAxis tickLine={false} axisLine={false} tick={{ fill: "#6B7280", fontSize: 12 }} tickFormatter={compactMoney} width={72} />
-                    <Tooltip content={<MoneyTooltip />} cursor={{ fill: "#F7F8FA" }} />
-                    <Bar
-                      dataKey="valor"
-                      radius={[6, 6, 0, 0]}
-                      cursor={can("registrarVentas") ? "pointer" : undefined}
-                      onClick={(entry: { payload?: { etiqueta?: string } }) => verVentasSucursal(entry?.payload?.etiqueta)}
-                    >
-                      {data.graficos.ventasPorSucursal.map((_, index) => <Cell key={index} fill={BAR_COLORS[index % BAR_COLORS.length]} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <EmptyState title="Sin ventas en el periodo" />
-              )}
-            </Card>
-            <Card className="interpretation-card" title="Interpretación">
-              <div className="insight-heading">
-                <span><Sparkles size={16} /></span>
-                <div><strong>Análisis del periodo</strong><small>Calculado a partir de los 6 KPI</small></div>
-              </div>
-              <ul>
-                {data.interpretacion.map((item, index) => (
-                  <li className={index === 0 ? "primary-insight" : ""} key={index}>{item}</li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-
-          <div className={can("registrarVentas") ? "dashboard-grid" : "dashboard-block"}>
-            <Card className="table-card" title="Productos más vendidos" action={<Link className="text-link" to="/productos">Ver catálogo</Link>}>
-              {data.graficos.productosMasVendidos.length ? (
-                <div className="table-scroll">
-                  <table className="data-table compact">
-                    <thead><tr><th>Código</th><th>Producto</th><th className="num">Unidades</th><th className="num">Total</th></tr></thead>
-                    <tbody>
-                      {data.graficos.productosMasVendidos.map((item) => (
-                        <tr key={item.productoId}>
-                          <td><code>{item.codigo}</code></td>
-                          <td><strong>{item.producto}</strong></td>
-                          <td className="num">{number(item.unidades)}</td>
-                          <td className="amount">{money(item.total)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <EmptyState title="Sin ventas en el periodo" />
-              )}
-            </Card>
-            {can("registrarVentas") && (
-              <Card className="recent-card" title="Ventas recientes" action={<Link className="text-link" to="/ventas">Ver todas</Link>}>
-                {recientes.data?.contenido.length ? (
-                  <div className="recent-list">
-                    {recientes.data.contenido.map((sale) => (
-                      <div key={sale.id}>
-                        <span className="sale-icon"><CircleDollarSign size={16} /></span>
-                        <div><strong>Venta #{sale.id}</strong><small>{sale.sucursal.replace("Canasta Verde ", "")} · {dateTime(sale.fecha)}</small></div>
-                        <b>{money(sale.total)}</b>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState title={recientes.loading ? "Cargando…" : "Sin ventas recientes"} />
-                )}
-              </Card>
-            )}
-          </div>
-
-          <AiUsageCard />
-        </div>
-      ) : (
-        <EmptyState title="Sin información para los filtros seleccionados" />
-      )}
+      <DashboardBody data={data} loading={loading} error={error} reload={reload} sucursalId={sucursalFiltro} onVerVentas={verVentasSucursal} />
 
       <Modal
         open={filterOpen}
@@ -615,7 +691,7 @@ export default function Dashboard() {
         footer={
           <>
             <Button variant="outline" onClick={() => setFilterOpen(false)}>Cancelar</Button>
-            <Button onClick={applyFilters} disabled={!draft.fechaInicio || !draft.fechaFin || draft.fechaInicio > draft.fechaFin}>Aplicar filtros</Button>
+            <Button onClick={applyFilters} disabled={rangoInvalido}>Aplicar filtros</Button>
           </>
         }
       >

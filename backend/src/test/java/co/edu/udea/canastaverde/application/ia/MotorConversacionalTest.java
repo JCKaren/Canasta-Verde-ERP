@@ -41,8 +41,7 @@ class MotorConversacionalTest {
         cliente.responder("""
                 {"candidates":[{"content":{"role":"model","parts":[
                   {"functionCall":{"id":"c1","name":"ventas_totales","args":{"sucursalId":2}}}]}}]}""");
-        cliente.responder("""
-                {"candidates":[{"content":{"role":"model","parts":[{"text":"Las ventas fueron 1.000 COP."}]}}]}""");
+        cliente.responder("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Las ventas fueron 1.000 COP.\"}]}}]}");
         List<Long> sucursalesConsultadas = new ArrayList<>();
         Herramienta ventas = new Herramienta("ventas_totales", "Ventas", null, argumentos -> {
             sucursalesConsultadas.add(argumentos.get("sucursalId").asLong());
@@ -63,8 +62,7 @@ class MotorConversacionalTest {
 
     @Test
     void declaraLasFuncionesEnLaSolicitud() {
-        cliente.responder("""
-                {"candidates":[{"content":{"role":"model","parts":[{"text":"Hola"}]}}]}""");
+        cliente.responder("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hola\"}]}}]}");
         Herramienta herramienta = new Herramienta("buscar", "Busca", Herramienta.objeto(
                 Map.of("texto", Herramienta.texto("Texto")), "texto"), argumentos -> "ok");
 
@@ -79,10 +77,8 @@ class MotorConversacionalTest {
 
     @Test
     void devuelveElErrorDeNegocioAlModeloEnLugarDeFallar() {
-        cliente.responder("""
-                {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"falla","args":{}}}]}}]}""");
-        cliente.responder("""
-                {"candidates":[{"content":{"role":"model","parts":[{"text":"No dispongo de información suficiente."}]}}]}""");
+        cliente.responder("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"falla\",\"args\":{}}}]}}]}");
+        cliente.responder("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"No dispongo de información suficiente.\"}]}}]}");
         Herramienta falla = new Herramienta("falla", "Falla", null, argumentos -> {
             throw new BusinessRuleException("La sucursal no existe");
         });
@@ -107,8 +103,7 @@ class MotorConversacionalTest {
     @Test
     void detieneElCicloAlAlcanzarElMaximoDeIteraciones() {
         for (int i = 0; i < 5; i++) {
-            cliente.responder("""
-                    {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"eco","args":{}}}]}}]}""");
+            cliente.responder("{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"eco\",\"args\":{}}}]}}]}");
         }
         Herramienta eco = new Herramienta("eco", "Eco", null, argumentos -> "eco");
 

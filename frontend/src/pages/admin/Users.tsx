@@ -57,7 +57,7 @@ export default function UsersPage() {
   );
 }
 
-function UserModal({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+function UserModal({ open, onClose, onSaved }: Readonly<{ open: boolean; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const sucursales = useSucursales(true);
   const [form, setForm] = useState({ nombre: "", email: "", password: "", rol: "CAJERO" as Rol, sucursalId: "" });

@@ -10,12 +10,12 @@ export function SucursalSelect({
   onChange,
   allowAll = true,
   allLabel = "Todas las sucursales",
-}: {
+}: Readonly<{
   value: number | null;
   onChange: (value: number | null) => void;
   allowAll?: boolean;
   allLabel?: string;
-}) {
+}>) {
   const { user, restringido } = useAuth();
   const sucursales = useSucursales(true);
   if (restringido) {
@@ -45,11 +45,11 @@ export function CategoriaSelect({
   value,
   onChange,
   allLabel = "Todas las categorías",
-}: {
+}: Readonly<{
   value: number | null;
   onChange: (value: number | null) => void;
   allLabel?: string;
-}) {
+}>) {
   const categorias = useCategorias();
   return (
     <select

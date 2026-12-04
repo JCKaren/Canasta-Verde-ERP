@@ -54,7 +54,7 @@ export default function Branches() {
   );
 }
 
-function BranchModal({ open, sucursal, onClose, onSaved }: { open: boolean; sucursal: SucursalResponse | null; onClose: () => void; onSaved: () => void }) {
+function BranchModal({ open, sucursal, onClose, onSaved }: Readonly<{ open: boolean; sucursal: SucursalResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const [form, setForm] = useState({ nombre: "", direccion: "", ciudad: "" });
   const [errors, setErrors] = useState<Errors>({});

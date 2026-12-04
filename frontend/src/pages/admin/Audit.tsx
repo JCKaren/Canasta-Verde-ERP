@@ -7,6 +7,10 @@ import type { TipoRegistro } from "../../types";
 import { addDays, dateTime, toIsoDate } from "../../utils/format";
 import { RESULTADO_LABEL, TIPO_REGISTRO_LABEL } from "../../utils/labels";
 
+function ChevronExpand({ abierto }: Readonly<{ abierto: boolean }>) {
+  return abierto ? <ChevronDown size={15} /> : <ChevronRight size={15} />;
+}
+
 export default function Audit() {
   const [tipo, setTipo] = useState<TipoRegistro | "">("");
   const [usuario, setUsuario] = useState("");
@@ -51,7 +55,7 @@ export default function Audit() {
               {list.data?.contenido.map((r) => (
                 <Fragment key={r.id}>
                   <tr className={r.detalle ? "clickable" : ""} onClick={() => r.detalle && setExpanded(expanded === r.id ? null : r.id)}>
-                    <td>{r.detalle ? (expanded === r.id ? <ChevronDown size={15} /> : <ChevronRight size={15} />) : null}</td>
+                    <td>{r.detalle ? <ChevronExpand abierto={expanded === r.id} /> : null}</td>
                     <td className="date-cell">{dateTime(r.fecha)}</td>
                     <td>{TIPO_REGISTRO_LABEL[r.tipo]}</td>
                     <td>{r.usuario}</td>

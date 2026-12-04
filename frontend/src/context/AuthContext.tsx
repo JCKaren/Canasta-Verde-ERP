@@ -17,6 +17,27 @@ type AuthValue = {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+const ROLES: Rol[] = ["GERENTE", "ADMIN_SUCURSAL", "CAJERO", "COMPRADOR"];
+
+function usuarioSeguro(usuario: UsuarioResponse): UsuarioResponse {
+  if (!ROLES.includes(usuario.rol)) throw new Error("Rol no válido");
+  return {
+    id: Number(usuario.id),
+    nombre: String(usuario.nombre),
+    email: String(usuario.email),
+    rol: usuario.rol,
+    sucursalId: usuario.sucursalId == null ? null : Number(usuario.sucursalId),
+    sucursal: usuario.sucursal == null ? null : String(usuario.sucursal),
+    activo: Boolean(usuario.activo),
+  };
+}
+
+function guardarUsuario(usuario: UsuarioResponse) {
+  const seguro = usuarioSeguro(usuario);
+  localStorage.setItem("cv_usuario", JSON.stringify(seguro));
+  return seguro;
+}
+
 function storedUser(): UsuarioResponse | null {
   const expires = localStorage.getItem("cv_expira");
   if (!getToken() || (expires && new Date(expires) <= new Date())) {
@@ -32,7 +53,7 @@ function storedUser(): UsuarioResponse | null {
   }
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
   const [user, setUser] = useState<UsuarioResponse | null>(storedUser);
 
   const logout = useCallback(() => {
@@ -44,9 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await authApi.login(email, password);
     localStorage.setItem("cv_token", response.token);
     localStorage.setItem("cv_expira", response.expiraEn);
-    localStorage.setItem("cv_usuario", JSON.stringify(response.usuario));
-    setUser(response.usuario);
-    return response.usuario;
+    const usuario = guardarUsuario(response.usuario);
+    setUser(usuario);
+    return usuario;
   }, []);
 
   // Refresca el perfil al abrir la app (rol o sucursal pudieron cambiar).
@@ -55,8 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authApi
       .me()
       .then((perfil) => {
-        localStorage.setItem("cv_usuario", JSON.stringify(perfil));
-        setUser(perfil);
+        setUser(guardarUsuario(perfil));
       })
       .catch(() => undefined);
   }, []);

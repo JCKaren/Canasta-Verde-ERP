@@ -1,5 +1,6 @@
 package co.edu.udea.canastaverde.application.ia.agente;
 
+import java.util.Objects;
 import co.edu.udea.canastaverde.application.dto.request.AnalisisComercialRequest;
 import co.edu.udea.canastaverde.application.dto.response.AnalisisComercialResponse;
 import co.edu.udea.canastaverde.application.dto.response.AnalisisComercialResponse.Resumen;
@@ -55,6 +56,8 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class AgenteComercial {
 
+    private static final String TODAS_LAS_SUCURSALES = "todas";
+
     static final String INSTRUCCION = """
             Eres el Agente Analista Comercial del ERP de La Canasta Verde, una cadena de supermercados de Medellín.
             Recibes en JSON indicadores de ventas calculados por el sistema a partir de la base de datos.
@@ -109,7 +112,7 @@ public class AgenteComercial {
             Map<String, Object> datos = new LinkedHashMap<>();
             datos.put("periodo", periodo.desde() + " a " + periodo.hasta());
             datos.put("periodoAnterior", anterior.desde() + " a " + anterior.hasta());
-            datos.put("sucursalId", sucursalId == null ? "todas" : sucursalId);
+            datos.put("sucursalId", alcance(sucursalId));
             datos.put("resumen", resumen);
             datos.put("ventasPorSucursal", sucursales);
             datos.put("ventasPorCategoria", categorias);
@@ -120,7 +123,7 @@ public class AgenteComercial {
 
             IaProperties.Agentes.Comercial config = iaProperties.agentes().comercial();
             registro.exito(config.accionAnalisis(), config.nombre(), "periodo=%s..%s sucursal=%s enAlza=%d enBaja=%d ia=%s"
-                    .formatted(periodo.desde(), periodo.hasta(), sucursalId == null ? "todas" : sucursalId,
+                    .formatted(periodo.desde(), periodo.hasta(), alcance(sucursalId),
                             enAlza.size(), enBaja.size(), analisis.iaDisponible() ? "si" : "no"));
             return new AnalisisComercialResponse(config.nombre(), periodo.desde(), periodo.hasta(), anterior.desde(),
                     anterior.hasta(), sucursalId, resumen, sucursales, categorias, enAlza, enBaja, criterios,
@@ -143,7 +146,7 @@ public class AgenteComercial {
         IaProperties.Agentes.Comercial config = iaProperties.agentes().comercial();
         registro.exito(config.accionConsultaEntreAgentes(), config.nombre(),
                 "Tendencias entregadas al agente de inventario: periodo=%s..%s sucursal=%s productos=%d"
-                        .formatted(periodo.desde(), periodo.hasta(), sucursalId == null ? "todas" : sucursalId,
+                        .formatted(periodo.desde(), periodo.hasta(), alcance(sucursalId),
                                 tendencias.size()));
         return new ConsultaTendencias(periodo.desde(), periodo.hasta(), tendencias);
     }
@@ -192,7 +195,7 @@ public class AgenteComercial {
     }
 
     private TendenciaProducto tendencia(ProductoVendido actual, ProductoVendido previo) {
-        ProductoVendido referencia = actual != null ? actual : previo;
+        ProductoVendido referencia = Objects.requireNonNullElse(actual, previo);
         long unidades = actual == null ? 0 : actual.unidades();
         long unidadesAnterior = previo == null ? 0 : previo.unidades();
         return new TendenciaProducto(referencia.id(), referencia.codigo(), referencia.nombre(), unidades,
@@ -258,5 +261,9 @@ public class AgenteComercial {
 
     private static long diferencia(TendenciaProducto tendencia) {
         return tendencia.unidades() - tendencia.unidadesAnterior();
+    }
+
+    private static Object alcance(Long sucursalId) {
+        return sucursalId == null ? TODAS_LAS_SUCURSALES : sucursalId;
     }
 }

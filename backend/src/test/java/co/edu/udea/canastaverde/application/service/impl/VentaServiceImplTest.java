@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import co.edu.udea.canastaverde.application.dto.request.ItemRequest;
 import co.edu.udea.canastaverde.application.dto.request.VentaRequest;
 import co.edu.udea.canastaverde.application.dto.response.AlertaStockResponse;
@@ -121,7 +122,7 @@ class VentaServiceImplTest {
         Inventario inventario = inventario(12);
         prepararContexto(inventario);
         when(ventaRepository.save(any(Venta.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
-        AlertaStock alerta = AlertaStock.generarPara(inventario);
+        AlertaStock alerta = AlertaStock.generarPara(inventario, LocalDateTime.of(2026, 12, 1, 10, 0));
         when(alertaStockService.evaluar(inventario)).thenReturn(Optional.of(alerta));
         when(alertaStockService.describir(alerta)).thenReturn(AlertaStockResponse.from(alerta, 2));
 

@@ -45,13 +45,25 @@ export function clearSession() {
   SESSION_KEYS.forEach((key) => localStorage.removeItem(key));
 }
 
+function urlDeApi(path: string) {
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
+    throw new ApiError({ estado: 0, codigo: "RUTA_INVALIDA", mensaje: "Ruta de API no válida" });
+  }
+  const base = new URL(API_URL, window.location.origin);
+  const url = new URL(`${base.pathname.replace(/\/$/, "")}${path}`, base.origin);
+  if (url.origin !== base.origin) {
+    throw new ApiError({ estado: 0, codigo: "RUTA_INVALIDA", mensaje: "Ruta de API no válida" });
+  }
+  return url;
+}
+
 export async function request<T>(method: string, path: string, { body, params, auth = true }: Options = {}): Promise<T> {
   const query = new URLSearchParams();
   Object.entries(params ?? {}).forEach(([key, value]: [string, QueryValue]) => {
     if (value !== undefined && value !== null && value !== "") query.set(key, String(value));
   });
-  const queryString = query.toString();
-  const url = `${API_URL}${path}${queryString ? `?${queryString}` : ""}`;
+  const url = urlDeApi(path);
+  url.search = query.toString();
 
   const token = getToken();
   let response: Response;

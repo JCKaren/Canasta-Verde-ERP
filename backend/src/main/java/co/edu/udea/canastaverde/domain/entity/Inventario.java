@@ -48,31 +48,30 @@ public class Inventario {
     @Column(name = "stock_minimo", nullable = false)
     private int stockMinimo = 0;
 
-    @Builder.Default
     @Column(name = "fecha_actualizacion", nullable = false)
-    private LocalDateTime fechaActualizacion = LocalDateTime.now();
+    private LocalDateTime fechaActualizacion;
 
-    public void descontar(int cantidad) {
+    public void descontar(int cantidad, LocalDateTime momento) {
         validarCantidadPositiva(cantidad);
         if (cantidad > stockActual) {
             throw new InsufficientStockException(producto.getNombre(), stockActual, cantidad);
         }
         stockActual -= cantidad;
-        fechaActualizacion = LocalDateTime.now();
+        fechaActualizacion = momento;
     }
 
-    public void reponer(int cantidad) {
+    public void reponer(int cantidad, LocalDateTime momento) {
         validarCantidadPositiva(cantidad);
         stockActual += cantidad;
-        fechaActualizacion = LocalDateTime.now();
+        fechaActualizacion = momento;
     }
 
-    public void configurarStockMinimo(int nuevoMinimo) {
+    public void configurarStockMinimo(int nuevoMinimo, LocalDateTime momento) {
         if (nuevoMinimo < 0) {
             throw new BusinessRuleException("El stock mínimo no puede ser negativo");
         }
         stockMinimo = nuevoMinimo;
-        fechaActualizacion = LocalDateTime.now();
+        fechaActualizacion = momento;
     }
 
     public boolean estaBajoMinimo() {

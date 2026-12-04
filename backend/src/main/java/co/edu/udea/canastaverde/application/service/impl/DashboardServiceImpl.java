@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.function.Predicate;
+import java.util.function.LongPredicate;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -95,7 +95,7 @@ public class DashboardServiceImpl implements DashboardService {
         return new KpiContexto(periodo.desde(), periodo.hasta(), sucursalId, filtro.categoriaId(), periodoResolver.hoy());
     }
 
-    private void validarExistencia(Long id, Predicate<Long> existe, String recurso) {
+    private void validarExistencia(Long id, LongPredicate existe, String recurso) {
         if (id != null && !existe.test(id)) {
             throw new ResourceNotFoundException(recurso, id);
         }

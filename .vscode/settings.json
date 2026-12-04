@@ -1,5 +1,9 @@
 {
   "files.watcherExclude": {
     "**/target/**": true
+  },
+  "sonarlint.connectedMode.project": {
+    "connectionId": "jckaren",
+    "projectKey": "JCKaren_Canasta-Verde-ERP"
   }
 }

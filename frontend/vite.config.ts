@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, __dirname, '')
   // Puerto 5173: es el origen que el backend permite en CORS_ALLOWED_ORIGINS.
   // Figma Make define PORT; en local se usa 5173.
-  const port = parseInt(process.env.PORT || env.PORT || '5173')
+  const port = Number.parseInt(process.env.PORT || env.PORT || '5173')
   // Las peticiones a /api se redirigen al backend Spring Boot (por defecto localhost:9090).
   const apiTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:9090'
   // Se quita la cabecera Origin: a través del proxy la petición es del mismo origen,
@@ -99,16 +99,19 @@ type FigmaSiteConfiguration = {
 }
 
 /** Applies /.figma/make/site.json to the generated document shell. */
+function sanitizeHtmlValue(value: string | undefined): string {
+  return value?.replace(/[^a-zA-Z0-9_-]/g, '') || ''
+}
+
+function escapeHtmlText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function replaceHtmlCommentSlot(html: string, slotName: string, content: string): string {
+  return html.replace(`<!-- ${slotName} -->`, content)
+}
+
 function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
-  function sanitizeHtmlValue(value: string | undefined): string {
-    return value?.replace(/[^a-zA-Z0-9_-]/g, '') || ''
-  }
-  function escapeHtmlText(value: string): string {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  }
-  function replaceHtmlCommentSlot(html: string, slotName: string, content: string): string {
-    return html.replace(`<!-- ${slotName} -->`, content)
-  }
 
   const title = config.title ?? "Figma Make App"
   const description = config.description ?? ''
@@ -399,7 +402,7 @@ function figmaReactRefreshBoundaryFallback(): Plugin {
       }
     },
     transform(code, id) {
-      if (!/\.[jt]sx?(?:\?|$)/.test(id) || id.includes('/node_modules/')) return null
+      if (!/\.[jt]sx?(?:\?|$)/.test(id) || id.includes('/node_modules/')) return
 
       const moduleId = id.split('?')[0] ?? id
       const hasRefreshBoundary = code.includes('registerExportsForReactRefresh')
@@ -411,8 +414,6 @@ function figmaReactRefreshBoundaryFallback(): Plugin {
         lostRefreshBoundaries.add(moduleId)
         queueMicrotask(() => sendFullReload?.())
       }
-
-      return null
     },
   }
 }
@@ -582,7 +583,7 @@ function figmaPublicDirSync(): Plugin {
       server.middlewares.use(async (req, _res, next) => {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next()
         const rawUrl = req.url?.split('?')[0]
-        if (!rawUrl || !rawUrl.startsWith(base)) return next()
+        if (!rawUrl?.startsWith(base)) return next()
         let relPath: string
         try {
           relPath = decodeURIComponent(rawUrl.slice(base.length))

@@ -27,9 +27,7 @@ export default function Alerts() {
   return (
     <div>
       <PageHeader
-        eyebrow="ABASTECIMIENTO"
         title="Alertas de stock"
-        description="Productos que quedaron por debajo de su stock mínimo. Genere la orden de compra al proveedor desde la alerta."
       />
       <div className="tabs-row">
       <Tabs
@@ -68,7 +66,8 @@ export default function Alerts() {
                 <Button variant="outline" onClick={() => navigate(`/ordenes?id=${item.ordenCompraId}`)}>
                   <ExternalLink size={15} /> Ver orden #{item.ordenCompraId}
                 </Button>
-              ) : item.estado === "ABIERTA" ? (
+              ) : null}
+              {!item.ordenCompraId && item.estado === "ABIERTA" ? (
                 <Button onClick={() => setSelected(item)}>
                   <ClipboardList size={16} /> Generar orden de compra
                 </Button>
@@ -92,7 +91,7 @@ export default function Alerts() {
   );
 }
 
-function GenerarOrdenModal({ alerta, onClose, onCreated }: { alerta: AlertaStockResponse | null; onClose: () => void; onCreated: (ordenId: number) => void }) {
+function GenerarOrdenModal({ alerta, onClose, onCreated }: Readonly<{ alerta: AlertaStockResponse | null; onClose: () => void; onCreated: (ordenId: number) => void }>) {
   const toast = useToast();
   const [cantidad, setCantidad] = useState("");
   const [fechaEsperada, setFechaEsperada] = useState("");
@@ -141,7 +140,7 @@ function GenerarOrdenModal({ alerta, onClose, onCreated }: { alerta: AlertaStock
           </p>
           <div className="form-grid">
             <FormField label="Cantidad" required error={errors.cantidad} hint={`Sugerida: ${alerta.cantidadSugerida}`}>
-              <input value={cantidad} inputMode="numeric" onChange={(e) => setCantidad(e.target.value)} autoFocus />
+              <input value={cantidad} inputMode="numeric" onChange={(e) => setCantidad(e.target.value)} />
             </FormField>
             <FormField label="Fecha esperada" error={errors.fechaEsperada} hint="Opcional: si la deja vacía se usa el tiempo de entrega del proveedor.">
               <input type="date" value={fechaEsperada} min={today()} onChange={(e) => setFechaEsperada(e.target.value)} />

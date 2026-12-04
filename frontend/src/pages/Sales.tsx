@@ -88,9 +88,7 @@ export default function Sales() {
   return (
     <div>
       <PageHeader
-        eyebrow="TRANSACCIONES"
         title="Ventas"
-        description="Consulte las ventas registradas y exporte el reporte de ventas."
       />
       <Card className="list-card">
         <div className="list-toolbar">

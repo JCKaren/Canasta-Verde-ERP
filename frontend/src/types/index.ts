@@ -9,10 +9,6 @@ export type TipoRegistro = "OPERACION" | "SEGURIDAD" | "AGENTE";
 export type ResultadoRegistro = "EXITO" | "FALLO";
 export type Granularidad = "DIA" | "SEMANA" | "MES";
 
-/** LocalDate del backend: "YYYY-MM-DD". */
-export type IsoDate = string;
-/** LocalDateTime del backend (hora de Bogotá, sin zona): "YYYY-MM-DDTHH:mm:ss". */
-export type IsoDateTime = string;
 
 export interface PaginaResponse<T> {
   contenido: T[];
@@ -143,7 +139,7 @@ export interface ClienteResponse {
   nombre: string;
   telefono: string | null;
   email: string | null;
-  fechaRegistro: IsoDate;
+  fechaRegistro: string;
 }
 
 export interface ClienteRequest {
@@ -167,7 +163,7 @@ export interface InventarioResponse {
   stockMinimo: number;
   bajoMinimo: boolean;
   agotado: boolean;
-  fechaActualizacion: IsoDateTime;
+  fechaActualizacion: string;
 }
 
 export interface InventarioRequest {
@@ -179,7 +175,7 @@ export interface InventarioRequest {
 
 export interface AlertaStockResponse {
   id: number;
-  fecha: IsoDateTime;
+  fecha: string;
   estado: EstadoAlerta;
   stockRegistrado: number;
   inventarioId: number;
@@ -217,7 +213,7 @@ export interface DetalleVentaResponse {
 
 export interface VentaResponse {
   id: number;
-  fecha: IsoDateTime;
+  fecha: string;
   total: number;
   estado: EstadoVenta;
   sucursalId: number;
@@ -234,7 +230,7 @@ export interface VentaResponse {
 export interface OrdenCompraRequest {
   proveedorId: number;
   sucursalId: number;
-  fechaEsperada: IsoDate | null;
+  fechaEsperada: string | null;
   items: ItemRequest[];
 }
 
@@ -253,9 +249,9 @@ export interface OrdenCompraResponse {
   proveedor: string;
   sucursalId: number;
   sucursal: string;
-  fechaCreacion: IsoDateTime;
-  fechaEsperada: IsoDate | null;
-  fechaRecepcion: IsoDate | null;
+  fechaCreacion: string;
+  fechaEsperada: string | null;
+  fechaRecepcion: string | null;
   estado: EstadoOrden;
   origen: OrigenOrden;
   total: number;
@@ -268,8 +264,8 @@ export interface OrdenCompraResponse {
 // ---------- Dashboard ----------
 
 export interface DashboardFiltro {
-  fechaInicio?: IsoDate;
-  fechaFin?: IsoDate;
+  fechaInicio?: string;
+  fechaFin?: string;
   sucursalId?: number | null;
   categoriaId?: number | null;
   granularidad?: Granularidad;
@@ -306,12 +302,12 @@ export interface ProductoTop {
 
 export interface DashboardResponse {
   filtro: {
-    fechaInicio: IsoDate;
-    fechaFin: IsoDate;
+    fechaInicio: string;
+    fechaFin: string;
     sucursalId: number | null;
     categoriaId: number | null;
   };
-  generadoEn: IsoDateTime;
+  generadoEn: string;
   kpis: KpiResponse[];
   graficos: {
     ventasPorSucursal: Serie[];
@@ -327,7 +323,7 @@ export interface DashboardResponse {
 
 export interface BitacoraResponse {
   id: number;
-  fecha: IsoDateTime;
+  fecha: string;
   tipo: TipoRegistro;
   usuario: string;
   accion: string;

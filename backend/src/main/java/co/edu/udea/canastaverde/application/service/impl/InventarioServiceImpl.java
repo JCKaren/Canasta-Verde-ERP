@@ -1,5 +1,7 @@
 package co.edu.udea.canastaverde.application.service.impl;
 
+import java.time.LocalDateTime;
+import java.time.Clock;
 import co.edu.udea.canastaverde.application.audit.Auditable;
 import co.edu.udea.canastaverde.application.dto.request.InventarioRequest;
 import co.edu.udea.canastaverde.application.dto.request.StockMinimoRequest;
@@ -35,6 +37,7 @@ public class InventarioServiceImpl implements InventarioService {
     private final SucursalRepository sucursalRepository;
     private final AlertaStockService alertaStockService;
     private final SucursalAccessPolicy sucursalAccessPolicy;
+    private final Clock clock;
 
     @Override
     @Transactional
@@ -55,6 +58,7 @@ public class InventarioServiceImpl implements InventarioService {
                 .sucursal(sucursal)
                 .stockActual(request.stockInicial())
                 .stockMinimo(request.stockMinimo())
+                .fechaActualizacion(LocalDateTime.now(clock))
                 .build());
         alertaStockService.evaluar(inventario);
         return InventarioResponse.from(inventario);
@@ -87,7 +91,7 @@ public class InventarioServiceImpl implements InventarioService {
     public InventarioResponse configurarStockMinimo(Long id, StockMinimoRequest request) {
         Inventario inventario = Recursos.obtener(inventarioRepository::findDetalleById, id, ENTIDAD);
         sucursalAccessPolicy.validar(inventario.getSucursal().getId());
-        inventario.configurarStockMinimo(request.stockMinimo());
+        inventario.configurarStockMinimo(request.stockMinimo(), LocalDateTime.now(clock));
         alertaStockService.evaluar(inventario);
         return InventarioResponse.from(inventario);
     }

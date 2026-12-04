@@ -1,5 +1,5 @@
 import { BellRing, CheckCircle2, Minus, Plus, ShoppingCart, Trash2, UserPlus, UserRound, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { clientesApi } from "../api/clientes";
@@ -19,6 +19,11 @@ import { dateTime, initials, money, number } from "../utils/format";
 const MAX_CANTIDAD = 10000;
 
 type Linea = { productoId: number; nombre: string; codigo: string; precio: number; stock: number; cantidad: number };
+
+function claseStock(agotado: boolean, bajoMinimo: boolean) {
+  if (agotado) return "stock-out";
+  return bajoMinimo ? "stock-low" : "";
+}
 
 export default function PointOfSale() {
   const { user, restringido, can } = useAuth();
@@ -54,7 +59,7 @@ export default function PointOfSale() {
       .map((inv) => ({ ...inv, precio: precios.get(inv.productoId)!.precioVenta, imagenUrl: precios.get(inv.productoId)!.imagenUrl }));
   }, [productos.data, inventario.data]);
 
-  const categorias = useMemo(() => ["Todas", ...Array.from(new Set(catalogo.map((p) => p.categoria))).sort()], [catalogo]);
+  const categorias = useMemo(() => ["Todas", ...Array.from(new Set(catalogo.map((p) => p.categoria))).sort((a, b) => a.localeCompare(b, "es"))], [catalogo]);
   const visibles = catalogo.filter((item) => {
     const text = query.trim().toLowerCase();
     return (
@@ -120,12 +125,21 @@ export default function PointOfSale() {
     }
   }
 
+
+  let resultadosCliente: ReactNode = <span>Sin coincidencias</span>;
+  if (clientes.loading) {
+    resultadosCliente = <span>Buscando…</span>;
+  } else if (clientes.data?.contenido.length) {
+    resultadosCliente = clientes.data.contenido.map((c) => (
+      <button key={c.id} onClick={() => { setCliente(c); setClienteQuery(""); }}>
+        <strong>{c.nombre}</strong><small>{c.documento}</small>
+      </button>
+    ));
+  }
   return (
     <div>
       <PageHeader
-        eyebrow="PUNTO DE VENTA"
         title="Nueva venta"
-        description={`${sucursalNombre ?? "Seleccione una sucursal"} · Cajero: ${user?.nombre ?? ""}`}
       />
       <div className="pos-layout">
         <section>
@@ -159,7 +173,7 @@ export default function PointOfSale() {
                     <code>{item.codigo}</code>
                     <strong>{item.producto}</strong>
                     <b>{money(item.precio)}</b>
-                    <small className={agotado ? "stock-out" : item.bajoMinimo ? "stock-low" : ""}>
+                    <small className={claseStock(agotado, item.bajoMinimo)}>
                       {agotado ? "Sin existencias" : `${number(item.stockActual - enCarrito)} disponibles`}
                     </small>
                     {enCarrito > 0 && <i className="cart-count">{enCarrito}</i>}
@@ -193,13 +207,7 @@ export default function PointOfSale() {
                 </div>
                 {debouncedCliente.trim().length >= 2 && (
                   <div className="customer-results">
-                    {clientes.loading ? <span>Buscando…</span> : clientes.data?.contenido.length ? (
-                      clientes.data.contenido.map((c) => (
-                        <button key={c.id} onClick={() => { setCliente(c); setClienteQuery(""); }}>
-                          <strong>{c.nombre}</strong><small>{c.documento}</small>
-                        </button>
-                      ))
-                    ) : <span>Sin coincidencias</span>}
+                    {resultadosCliente}
                   </div>
                 )}
               </div>

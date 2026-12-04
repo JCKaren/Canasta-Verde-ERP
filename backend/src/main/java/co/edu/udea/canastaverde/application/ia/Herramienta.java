@@ -18,9 +18,12 @@ import tools.jackson.databind.JsonNode;
 public record Herramienta(String nombre, String descripcion, Map<String, Object> parametros,
                           Function<JsonNode, Object> accion) {
 
+    private static final String TIPO = "type";
+    private static final String DESCRIPCION = "description";
+
     public static Map<String, Object> objeto(Map<String, Object> propiedades, String... requeridos) {
         Map<String, Object> esquema = new LinkedHashMap<>();
-        esquema.put("type", "object");
+        esquema.put(TIPO, "object");
         esquema.put("properties", propiedades);
         if (requeridos.length > 0) {
             esquema.put("required", List.of(requeridos));
@@ -29,14 +32,14 @@ public record Herramienta(String nombre, String descripcion, Map<String, Object>
     }
 
     public static Map<String, Object> texto(String descripcion) {
-        return Map.of("type", "string", "description", descripcion);
+        return Map.of(TIPO, "string", DESCRIPCION, descripcion);
     }
 
     public static Map<String, Object> entero(String descripcion) {
-        return Map.of("type", "integer", "description", descripcion);
+        return Map.of(TIPO, "integer", DESCRIPCION, descripcion);
     }
 
     public static Map<String, Object> opciones(String descripcion, String... valores) {
-        return Map.of("type", "string", "description", descripcion, "enum", List.of(valores));
+        return Map.of(TIPO, "string", DESCRIPCION, descripcion, "enum", List.of(valores));
     }
 }

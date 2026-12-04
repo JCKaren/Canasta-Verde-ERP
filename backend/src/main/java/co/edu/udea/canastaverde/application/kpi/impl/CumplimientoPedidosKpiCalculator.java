@@ -23,6 +23,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CumplimientoPedidosKpiCalculator extends AbstractKpiCalculator {
 
+    private static final String FECHA_ESPERADA = "fechaEsperada";
+
     private static final KpiDefinicion DEFINICION = new KpiDefinicion(
             "KPI-5",
             "Cumplimiento de pedidos",
@@ -60,13 +62,13 @@ public class CumplimientoPedidosKpiCalculator extends AbstractKpiCalculator {
         LocalDate hasta = contexto.fechaCorte();
         Specification<OrdenCompra> vencidas = Specification.allOf(
                 Filtros.distinto("estado", EstadoOrden.CANCELADA),
-                Filtros.desde("fechaEsperada", contexto.desde()),
-                Filtros.hasta("fechaEsperada", hasta),
+                Filtros.desde(FECHA_ESPERADA, contexto.desde()),
+                Filtros.hasta(FECHA_ESPERADA, hasta),
                 Filtros.igual("sucursal.id", contexto.sucursalId()));
         long total = ordenCompraRepository.count(vencidas);
         long aTiempo = ordenCompraRepository.count(vencidas.and(Specification.allOf(
                 Filtros.igual("estado", EstadoOrden.RECIBIDA),
-                Filtros.menorOIgualQueCampo("fechaRecepcion", "fechaEsperada"))));
+                Filtros.menorOIgualQueCampo("fechaRecepcion", FECHA_ESPERADA))));
         Map<String, Object> detalle = new LinkedHashMap<>();
         detalle.put("ordenesQueDebianEntregarse", total);
         detalle.put("ordenesEntregadasATiempo", aTiempo);

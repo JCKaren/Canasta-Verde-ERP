@@ -70,7 +70,7 @@ export default function Categories() {
   );
 }
 
-function CategoryModal({ open, categoria, onClose, onSaved }: { open: boolean; categoria: CategoriaResponse | null; onClose: () => void; onSaved: () => void }) {
+function CategoryModal({ open, categoria, onClose, onSaved }: Readonly<{ open: boolean; categoria: CategoriaResponse | null; onClose: () => void; onSaved: () => void }>) {
   const toast = useToast();
   const [form, setForm] = useState({ nombre: "", descripcion: "" });
   const [errors, setErrors] = useState<Errors>({});

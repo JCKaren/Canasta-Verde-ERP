@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { homeFor, type Permiso } from "../utils/permissions";
 
 /** Protege una ruta por rol. Si el rol no tiene el permiso, muestra la página de acceso denegado. */
-export default function RoleGuard({ permiso, children }: { permiso: Permiso; children: ReactNode }) {
+export default function RoleGuard({ permiso, children }: Readonly<{ permiso: Permiso; children: ReactNode }>) {
   const { can, rol } = useAuth();
   if (can(permiso)) return <>{children}</>;
   return (
