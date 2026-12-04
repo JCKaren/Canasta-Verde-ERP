@@ -5,13 +5,16 @@ import {
   Table2,
   CircleDollarSign,
   CalendarDays,
+  MessageSquare,
   MoreVertical,
+  PackageSearch,
   Printer,
   RefreshCcw,
   SlidersHorizontal,
   Sparkles,
   Store,
   Tag,
+  TrendingUp,
   Upload,
   X,
 } from "lucide-react";
@@ -65,6 +68,88 @@ function kpiValue(kpi: KpiResponse) {
   if (kpi.unidad === "COP") return money(kpi.valor);
   if (kpi.unidad === "%") return percent(kpi.valor);
   return number(kpi.valor);
+}
+
+type PermisoIa = "asistenteIa" | "agenteInventario";
+
+/** Cómo el chatbot y los agentes usan los mismos datos de este dashboard (requisito del dashboard gerencial). */
+const USOS_IA: {
+  icon: typeof MessageSquare;
+  nombre: string;
+  descripcion: string;
+  datos: string[];
+  nota: string;
+  vista: "chat" | "inventario" | "comercial";
+  permiso: PermisoIa;
+  disponible: string;
+}[] = [
+  {
+    icon: MessageSquare,
+    nombre: "Chatbot",
+    descripcion: "Responde preguntas en lenguaje natural consultando los mismos indicadores y tablas del ERP.",
+    datos: ["Los 6 KPI", "Ventas por periodo, sucursal y categoría", "Inventario y órdenes de compra"],
+    nota: "Ejemplo: “¿Qué sucursal tiene el menor nivel de ventas?”",
+    vista: "chat",
+    permiso: "asistenteIa",
+    disponible: "Disponible para el gerente",
+  },
+  {
+    icon: PackageSearch,
+    nombre: "Agente de inventario",
+    descripcion: "Prioriza la reposición de productos bajo el mínimo y genera borradores de orden que el comprador aprueba.",
+    datos: ["Nivel de agotamiento", "Productos de baja rotación", "Tendencias del agente comercial"],
+    nota: "Sus órdenes, una vez recibidas, alimentan el cumplimiento de pedidos.",
+    vista: "inventario",
+    permiso: "agenteInventario",
+    disponible: "Disponible para gerente y comprador",
+  },
+  {
+    icon: TrendingUp,
+    nombre: "Agente comercial",
+    descripcion: "Compara el periodo con el anterior, detecta productos en alza o en baja y sugiere acciones comerciales.",
+    datos: ["Ventas totales y ticket promedio", "Margen bruto", "Ventas por sucursal y categoría"],
+    nota: "Sus cifras se pueden contrastar con las gráficas de este dashboard.",
+    vista: "comercial",
+    permiso: "asistenteIa",
+    disponible: "Disponible para el gerente",
+  },
+];
+
+function AiUsageCard() {
+  const { can } = useAuth();
+  return (
+    <Card className="ai-usage-card" title="Cómo usa la IA estos datos">
+      <div className="ai-usage-grid">
+        {USOS_IA.map(({ icon: Icon, ...uso }) => (
+          <article className="ai-usage-item" key={uso.nombre}>
+            <div className="ai-usage-head">
+              <span className="ai-usage-icon"><Icon size={17} /></span>
+              <strong>{uso.nombre}</strong>
+            </div>
+            <p>{uso.descripcion}</p>
+            <div className="ai-usage-data">
+              <small>Datos que consulta</small>
+              <ul>{uso.datos.map((dato) => <li key={dato}>{dato}</li>)}</ul>
+            </div>
+            <p className="ai-usage-note">{uso.nota}</p>
+            <div className="ai-usage-foot no-print">
+              {can(uso.permiso) ? (
+                <Link className="ai-usage-link" to={`/asistente?vista=${uso.vista}`}>
+                  Abrir {uso.nombre.toLowerCase()} <ArrowRight size={14} />
+                </Link>
+              ) : (
+                <small>{uso.disponible}</small>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      <p className="ai-usage-disclaimer">
+        <Sparkles size={14} /> Las cifras provienen de las mismas consultas del backend que alimentan este dashboard. Las respuestas
+        generadas por IA se identifican con una etiqueta y requieren validación humana.
+      </p>
+    </Card>
+  );
 }
 
 function KpiDetail({ kpi }: { kpi: KpiResponse }) {
@@ -476,7 +561,7 @@ export default function Dashboard() {
             </Card>
           </div>
 
-          <div className={can("registrarVentas") ? "dashboard-grid" : ""}>
+          <div className={can("registrarVentas") ? "dashboard-grid" : "dashboard-block"}>
             <Card className="table-card" title="Productos más vendidos" action={<Link className="text-link" to="/productos">Ver catálogo</Link>}>
               {data.graficos.productosMasVendidos.length ? (
                 <div className="table-scroll">
@@ -516,6 +601,8 @@ export default function Dashboard() {
               </Card>
             )}
           </div>
+
+          <AiUsageCard />
         </div>
       ) : (
         <EmptyState title="Sin información para los filtros seleccionados" />

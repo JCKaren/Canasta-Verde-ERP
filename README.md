@@ -159,10 +159,10 @@ Todos, excepto el login, requieren `Authorization: Bearer <token>`.
 | GET | `/api/dashboard/kpis` | GERENTE, ADMIN, COMPRADOR | Solo los KPI |
 | GET/POST/DELETE, PATCH `/{id}/activar` | `/api/usuarios` | GERENTE | Gestión de usuarios |
 | GET | `/api/bitacora` | GERENTE | Bitácora de operaciones y seguridad (`?tipo=AGENTE` para el chatbot y los agentes) |
-| POST | `/api/chat` | GERENTE, ADMIN, COMPRADOR | Chatbot: pregunta en lenguaje natural sobre los datos del ERP |
-| POST | `/api/agentes/comercial` | GERENTE, ADMIN, COMPRADOR | Agente analista comercial |
-| POST | `/api/agentes/inventario` | GERENTE, ADMIN, COMPRADOR | Agente analista de inventario (consulta al agente comercial) |
-| POST | `/api/agentes/inventario/ordenes-borrador` | GERENTE, ADMIN, COMPRADOR | Convierte recomendaciones en órdenes PENDIENTES que una persona debe aprobar |
+| POST | `/api/chat` | GERENTE | Chatbot: pregunta en lenguaje natural sobre los datos del ERP |
+| POST | `/api/agentes/comercial` | GERENTE | Agente analista comercial |
+| POST | `/api/agentes/inventario` | GERENTE, COMPRADOR | Agente analista de inventario (consulta al agente comercial) |
+| POST | `/api/agentes/inventario/ordenes-borrador` | GERENTE, COMPRADOR | Convierte recomendaciones en órdenes PENDIENTES que una persona debe aprobar |
 
 ### Filtros del dashboard
 
@@ -230,7 +230,7 @@ Usuario ──► ChatbotController ──► ChatbotService ──► MotorConv
 2. Si el modelo pide una función (`functionCall`), el backend la ejecuta con los servicios del ERP y le devuelve el resultado (`functionResponse`). Los errores de negocio se le devuelven como texto para que los explique.
 3. Se repite hasta que el modelo responde con texto (máximo `ia.maximo-iteraciones`).
 
-Las funciones respetan los mismos permisos de la API: un administrador de sucursal solo obtiene datos de su sucursal.
+Las funciones respetan los mismos permisos de la API. Según los requisitos, el chatbot y el agente comercial son del gerente general; el agente de inventario y sus borradores de orden también los usa el encargado de compras, que es quien aprueba esas órdenes. El administrador de sucursal y el cajero no tienen acceso al módulo de IA.
 
 ### Chatbot (`POST /api/chat`)
 

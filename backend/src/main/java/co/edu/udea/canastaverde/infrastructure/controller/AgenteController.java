@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/agentes")
 @RequiredArgsConstructor
-@PreAuthorize(Permisos.ASISTENTE_IA)
 public class AgenteController {
 
     private final AgenteInventario agenteInventario;
@@ -31,6 +30,7 @@ public class AgenteController {
 
     /** Agente 1: prioriza la reposición usando la tendencia que le entrega el agente comercial. */
     @PostMapping("/inventario")
+    @PreAuthorize(Permisos.AGENTE_INVENTARIO)
     public AnalisisInventarioResponse analizarInventario(@RequestBody(required = false) AnalisisInventarioRequest request) {
         return agenteInventario.analizar(request);
     }
@@ -38,13 +38,14 @@ public class AgenteController {
     /** Convierte recomendaciones del agente de inventario en órdenes de compra PENDIENTES (aprobación humana). */
     @PostMapping("/inventario/ordenes-borrador")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize(Permisos.ABASTECIMIENTO)
+    @PreAuthorize(Permisos.AGENTE_INVENTARIO)
     public List<OrdenCompraResponse> crearBorradores(@Valid @RequestBody OrdenesBorradorRequest request) {
         return agenteInventario.crearBorradores(request);
     }
 
     /** Agente 2: analiza ventas, tendencias y sugiere acciones comerciales. */
     @PostMapping("/comercial")
+    @PreAuthorize(Permisos.ASISTENTE_IA)
     public AnalisisComercialResponse analizarComercial(@RequestBody(required = false) AnalisisComercialRequest request) {
         return agenteComercial.analizar(request);
     }

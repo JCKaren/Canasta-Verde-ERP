@@ -530,6 +530,6 @@ export function ConfirmDialog({
 }
 
 /** Etiqueta obligatoria en toda respuesta de IA (RNF-11). */
-export function AiLabel() {
-  return <span className="ai-label">✦ Generado por IA – requiere validación</span>;
+export function AiLabel({ texto = "Generado por IA – requiere validación" }: { texto?: string | null }) {
+  return <span className="ai-label">✦ {texto || "Generado por IA – requiere validación"}</span>;
 }

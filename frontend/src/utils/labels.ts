@@ -50,4 +50,13 @@ export const TONE: Record<string, Tone> = {
   APROBADA: "cyan",
   ATENDIDA: "gray",
   SIN_DATOS: "gray",
+  // Agentes de IA: prioridad de reposición y tendencia de ventas
+  ALTA: "red",
+  MEDIA: "amber",
+  BAJA: "gray",
+  CRECIENTE: "green",
+  ESTABLE: "gray",
+  DECRECIENTE: "red",
+  NUEVO: "cyan",
+  SIN_VENTAS: "gray",
 };
