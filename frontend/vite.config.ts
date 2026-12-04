@@ -4,7 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import siteConfiguration from './.figma/make/site.json'
+const siteConfigurationFile = path.resolve(__dirname, '.figma/make/site.json')
+const siteConfiguration: FigmaSiteConfiguration = fs.existsSync(siteConfigurationFile)
+  ? JSON.parse(fs.readFileSync(siteConfigurationFile, 'utf8'))
+  : { title: 'Canasta Verde ERP', language: 'es' }
 
 
 // Vite config — https://vitejs.dev/config/
