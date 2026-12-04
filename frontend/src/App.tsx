@@ -20,9 +20,18 @@ import Branches from "./pages/admin/Branches";
 import Categories from "./pages/admin/Categories";
 import UsersPage from "./pages/admin/Users";
 
+function CargandoSesion() {
+  return (
+    <div className="not-found">
+      <p>Cargando sesión…</p>
+    </div>
+  );
+}
+
 function ProtectedLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, cargando } = useAuth();
   const location = useLocation();
+  if (cargando) return <CargandoSesion />;
   return isAuthenticated ? <Layout /> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
 }
 
@@ -42,7 +51,8 @@ function NotFound() {
 }
 
 export default function App() {
-  const { isAuthenticated, rol } = useAuth();
+  const { isAuthenticated, rol, cargando } = useAuth();
+  if (cargando) return <CargandoSesion />;
   return (
     <Routes>
       <Route path="/login" element={isAuthenticated ? <Navigate to={homeFor(rol)} replace /> : <Login />} />

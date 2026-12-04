@@ -13,14 +13,15 @@ type AuthValue = {
   rol: Rol | undefined;
   /** true para ADMIN_SUCURSAL y CAJERO: siempre trabajan sobre user.sucursalId. */
   restringido: boolean;
+  cargando: boolean;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-const ROLES: Rol[] = ["GERENTE", "ADMIN_SUCURSAL", "CAJERO", "COMPRADOR"];
+const ROLES = new Set<Rol>(["GERENTE", "ADMIN_SUCURSAL", "CAJERO", "COMPRADOR"]);
 
 function usuarioSeguro(usuario: UsuarioResponse): UsuarioResponse {
-  if (!ROLES.includes(usuario.rol)) throw new Error("Rol no válido");
+  if (!ROLES.has(usuario.rol)) throw new Error("Rol no válido");
   return {
     id: Number(usuario.id),
     nombre: String(usuario.nombre),
@@ -32,29 +33,19 @@ function usuarioSeguro(usuario: UsuarioResponse): UsuarioResponse {
   };
 }
 
-function guardarUsuario(usuario: UsuarioResponse) {
-  const seguro = usuarioSeguro(usuario);
-  localStorage.setItem("cv_usuario", JSON.stringify(seguro));
-  return seguro;
-}
-
-function storedUser(): UsuarioResponse | null {
+function sesionVigente(): boolean {
   const expires = localStorage.getItem("cv_expira");
   if (!getToken() || (expires && new Date(expires) <= new Date())) {
     clearSession();
-    return null;
+    return false;
   }
-  try {
-    const raw = localStorage.getItem("cv_usuario");
-    return raw ? (JSON.parse(raw) as UsuarioResponse) : null;
-  } catch {
-    clearSession();
-    return null;
-  }
+  localStorage.removeItem("cv_usuario");
+  return true;
 }
 
 export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
-  const [user, setUser] = useState<UsuarioResponse | null>(storedUser);
+  const [user, setUser] = useState<UsuarioResponse | null>(null);
+  const [cargando, setCargando] = useState(sesionVigente);
 
   const logout = useCallback(() => {
     clearSession();
@@ -65,7 +56,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     const response = await authApi.login(email, password);
     localStorage.setItem("cv_token", response.token);
     localStorage.setItem("cv_expira", response.expiraEn);
-    const usuario = guardarUsuario(response.usuario);
+    const usuario = usuarioSeguro(response.usuario);
     setUser(usuario);
     return usuario;
   }, []);
@@ -76,9 +67,13 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     authApi
       .me()
       .then((perfil) => {
-        setUser(guardarUsuario(perfil));
+        setUser(usuarioSeguro(perfil));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        clearSession();
+        setUser(null);
+      })
+      .finally(() => setCargando(false));
   }, []);
 
   // El cliente HTTP emite este evento cuando el backend responde 401.
@@ -109,8 +104,9 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
       rol: user?.rol,
       restringido: restringidoASucursal(user?.rol),
       can: (permiso: Permiso) => can(user?.rol, permiso),
+      cargando,
     }),
-    [user, login, logout],
+    [user, login, logout, cargando],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -31,7 +31,6 @@ export default function PointOfSale() {
   const sucursales = useSucursales(true);
   const [sucursalElegida, setSucursalElegida] = useState<number | null>(null);
   const sucursalId = restringido ? (user?.sucursalId ?? null) : (sucursalElegida ?? sucursales[0]?.id ?? null);
-  const sucursalNombre = restringido ? user?.sucursal : sucursales.find((s) => s.id === sucursalId)?.nombre;
 
   const [query, setQuery] = useState("");
   const [categoria, setCategoria] = useState("Todas");

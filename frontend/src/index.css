@@ -228,14 +228,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--white);
-  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 .details-button:hover:not(:disabled) {
   background: var(--primary-soft);
@@ -290,9 +290,9 @@
   display: flex;
   flex-direction: column;
   width: var(--sidebar-w);
-  padding: 22px 14px 16px;
   background: var(--sidebar);
   color: #c7c7d9;
+  padding: 18px 12px 14px;
 }
 .sidebar-top {
   display: flex;
@@ -316,19 +316,19 @@
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 14px;
   border-radius: 12px;
-  font-size: 14px;
   font-weight: 500;
   color: #c7c7d9;
   transition: background 0.15s, color 0.15s;
+  font-size: 13px;
+  min-height: 38px;
+  padding: 0 12px;
+  gap: 10px;
 }
 .nav-item svg {
-  width: 19px;
-  height: 19px;
   flex-shrink: 0;
+  width: 17px;
+  height: 17px;
 }
 .nav-item span {
   flex: 1;
@@ -410,8 +410,8 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
 .brand-mark img {
   width: 100%;
@@ -419,9 +419,9 @@
   object-fit: contain;
 }
 .brand-text {
-  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
+  font-size: 15px;
 }
 .brand-large .brand-mark {
   width: 44px;
@@ -440,8 +440,8 @@
   border-radius: 999px;
   background: var(--primary);
   color: var(--ink);
-  font-size: 13px;
   font-weight: 700;
+  font-size: 12px;
 }
 .avatar-small {
   width: 34px;
@@ -460,13 +460,13 @@
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  height: 72px;
-  padding: 0 32px;
   background: rgba(246, 247, 249, 0.92);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
+  height: 54px;
+  padding: 0 24px;
+  gap: 10px;
+  justify-content: flex-start;
 }
 .top-search {
   display: flex;
@@ -496,17 +496,16 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 38px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--primary-soft);
   border: 1px solid #eef3a6;
-  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  height: 32px;
+  font-size: 12px;
 }
 .notification {
-  position: relative;
   display: grid;
   place-items: center;
   width: 40px;
@@ -514,6 +513,8 @@
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--white);
+  position: relative;
+  color: var(--ink);
 }
 .notification span {
   position: absolute;
@@ -560,7 +561,7 @@
 .page-description {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 .header-actions {
   display: flex;
@@ -580,15 +581,8 @@
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 20px;
   box-shadow: var(--shadow);
-}
-.card-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  padding: 14px;
 }
 .list-card,
 .table-card {
@@ -604,22 +598,15 @@
 .table-card .card-heading {
   padding: 20px 20px 0;
 }
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
 .stat-card {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 18px;
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  padding: 14px;
 }
 .stat-card span {
   display: block;
@@ -628,9 +615,9 @@
 }
 .stat-card strong {
   display: block;
-  font-size: 24px;
   font-weight: 700;
   line-height: 1.2;
+  font-size: 18px;
 }
 .stat-card small {
   font-size: 12px;
@@ -639,10 +626,10 @@
 .icon-box {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
   flex-shrink: 0;
   border-radius: 12px;
+  width: 38px;
+  height: 38px;
 }
 .icon-yellow {
   background: var(--primary-soft);
@@ -667,12 +654,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
   border-radius: 999px;
-  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
 }
 .status::before {
   content: "";
@@ -804,9 +791,9 @@
   min-width: 0;
 }
 .form-field > span {
-  font-size: 13px;
   font-weight: 600;
   color: #374151;
+  font-size: 12px;
 }
 .form-field > span em {
   color: var(--red);
@@ -920,8 +907,8 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  padding: 16px 20px;
   border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
 }
 .list-toolbar select,
 .provider-toolbar select {
@@ -953,15 +940,15 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 42px;
   padding: 0 14px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--muted);
-  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
+  height: 38px;
+  font-size: 13px;
 }
 .tabs-line button b {
   min-width: 22px;
@@ -990,24 +977,24 @@
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 12.5px;
 }
 .data-table th {
-  padding: 12px 16px;
   background: #fafafa;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: left;
   color: var(--muted);
   white-space: nowrap;
+  padding: 9px 12px;
+  font-size: 11px;
 }
 .data-table td {
-  padding: 13px 16px;
   border-bottom: 1px solid #f2f2f2;
   vertical-align: middle;
+  padding: 9px 12px;
 }
 .data-table tbody tr:last-child td {
   border-bottom: 0;
@@ -1132,10 +1119,10 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 14px 20px;
   border-top: 1px solid var(--border);
-  font-size: 13px;
   color: var(--muted);
+  padding: 10px 16px;
+  font-size: 12px;
 }
 .pagination > div {
   display: flex;
@@ -1544,9 +1531,9 @@ dialog.drawer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
+  flex-wrap: nowrap;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 .period-tabs,
 .category-tabs,
@@ -1566,15 +1553,15 @@ dialog.drawer {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 14px;
   border-radius: 999px;
   border: 0;
   background: none;
-  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
 }
 .period-tabs button.active,
 .category-tabs button.active,
@@ -1584,24 +1571,25 @@ dialog.drawer {
 }
 .filter-actions {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
 }
 .active-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 18px;
-  font-size: 13px;
   color: var(--muted);
+  margin-bottom: 12px;
+  font-size: 12px;
 }
 .active-filters > span {
-  padding: 4px 10px;
   border-radius: 999px;
   background: var(--primary-soft);
   color: var(--ink);
   font-weight: 500;
+  padding: 3px 9px;
 }
 .chip-clear {
   display: inline-flex;
@@ -1617,8 +1605,8 @@ dialog.drawer {
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 .kpi-card,
 .highlight-card {
@@ -1641,20 +1629,20 @@ dialog.drawer {
 .kpi-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
   background: var(--primary-soft);
   color: #7c8400;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
 }
 .kpi-icon svg {
   width: 20px;
   height: 20px;
 }
 .kpi-label {
-  font-size: 14px;
   font-weight: 500;
   color: var(--muted);
+  font-size: 13px;
 }
 .kpi-value-row {
   display: flex;
@@ -1663,10 +1651,10 @@ dialog.drawer {
   flex-wrap: wrap;
 }
 .kpi-value-row strong {
-  font-size: 30px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
+  font-size: 22px;
 }
 .goal-row {
   display: flex;
@@ -1765,13 +1753,11 @@ dialog.drawer {
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 16px;
-  margin-bottom: 16px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
 }
 .chart-card {
-  min-height: 340px;
-  min-height: 300px;
   min-height: 280px;
 }
 .chart-legend {
@@ -1794,28 +1780,28 @@ dialog.drawer {
   color: var(--ink);
 }
 .chart-tooltip {
-  padding: 10px 12px;
   border-radius: 10px;
   background: var(--sidebar);
   color: var(--white);
-  font-size: 13px;
   box-shadow: var(--shadow-lg);
+  display: grid;
+  gap: 1px;
+  min-width: 130px;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.35;
 }
 .chart-tooltip strong {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
 }
 .donut-wrap {
-  position: relative;
-  height: 200px;
-  height: 170px;
   position: relative;
   width: 190px;
   height: 190px;
 }
 .donut-center {
   position: absolute;
-  inset: 0;
   display: grid;
   place-content: center;
   text-align: center;
@@ -1924,7 +1910,6 @@ dialog.drawer {
 }
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 12px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -1973,11 +1958,8 @@ dialog.drawer {
   display: grid;
   place-items: center;
   width: 100%;
-  height: 84px;
   margin-bottom: 6px;
   border-radius: 12px;
-  background: var(--grad-green);
-  color: var(--green-dark);
   height: 120px;
   overflow: hidden;
   padding: 0;
@@ -2007,13 +1989,9 @@ dialog.drawer {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   position: sticky;
-  top: 92px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-height: calc(100vh - 112px);
-  top: 80px;
-  max-height: calc(100vh - 100px);
   top: 70px;
   max-height: calc(100vh - 86px);
 }
@@ -2292,13 +2270,13 @@ dialog.drawer {
   font-size: 18px;
 }
 .provider-head > span {
-  display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--grad-cyan);
-  font-weight: 700;
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  background: none;
+  border-radius: 0;
+  font-weight: 600;
 }
 .provider-card code {
   color: var(--muted);
@@ -2604,17 +2582,6 @@ dialog.drawer {
 
 
 /* ---------- Densidad compacta (tablas y controles) ---------- */
-
-.data-table {
-  font-size: 12.5px;
-}
-.data-table th {
-  padding: 9px 12px;
-  font-size: 11px;
-}
-.data-table td {
-  padding: 9px 12px;
-}
 .data-table.compact th,
 .data-table.compact td {
   padding: 7px 10px;
@@ -2623,73 +2590,23 @@ dialog.drawer {
   font-size: 11px;
 }
 .btn-sm {
-  height: 30px;
-  padding: 0 12px;
   font-size: 12px;
-}
-.form-field > span {
-  font-size: 12px;
-}
-.details-button {
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
-}
-.status {
-  height: 22px;
-  padding: 0 8px;
-  font-size: 11px;
-}
-.card {
-  padding: 16px;
-  padding: 14px;
 }
 .list-card,
 .table-card,
 .admin-card,
 .chat-card {
   padding: 0;
-  padding: 0;
 }
 .page-header {
-  margin-bottom: 16px;
   justify-content: flex-end;
   margin-bottom: 14px;
 }
-.page-description {
-  font-size: 13px;
-}
-.nav-item {
-  min-height: 40px;
-  font-size: 13px;
-  min-height: 38px;
-  padding: 0 12px;
-  gap: 10px;
-}
 .content {
   max-width: 1480px;
-  padding: 22px 28px 40px;
   padding: 18px 24px 32px;
-}
-.topbar {
-  height: 60px;
-  justify-content: flex-end;
-  height: 54px;
-  padding: 0 24px;
-  gap: 10px;
-  justify-content: flex-start;
-}
-.tabs-line button {
-  height: 38px;
-  font-size: 13px;
-}
-.pagination {
-  padding: 10px 16px;
-  font-size: 12px;
-}
-.list-toolbar,
-.provider-toolbar {
-  padding: 12px 16px;
 }
 .provider-toolbar {
   margin-bottom: 16px;
@@ -2769,27 +2686,10 @@ dialog.drawer {
 }
 
 /* ---------- Dashboard: tarjetas KPI blancas y compactas ---------- */
-
-.kpi-grid {
-  gap: 14px;
-  margin-bottom: 14px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 12px;
-}
 .kpi-card {
   min-height: 0;
-  gap: 6px;
   gap: 4px;
   padding: 14px 16px;
-}
-.kpi-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-}
-.kpi-label {
-  font-size: 13px;
 }
 .kpi-subtext {
   color: var(--muted);
@@ -2828,22 +2728,12 @@ dialog.drawer {
   font-weight: 600;
 }
 .filter-actions .updated {
-  height: 38px;
   height: 34px;
   padding: 0 10px;
   font-size: 12px;
 }
 
 /* ---------- Proveedores ---------- */
-
-.provider-head > span {
-  display: inline-flex;
-  width: auto;
-  height: auto;
-  background: none;
-  border-radius: 0;
-  font-weight: 600;
-}
 .provider-head > span:first-child {
   display: grid;
   place-items: center;
@@ -2894,22 +2784,15 @@ dialog.drawer {
 /* ---------- Punto de venta: categorías en vertical ---------- */
 
 .pos-catalog {
-  display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
-  gap: 14px;
   align-items: start;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .pos-catalog .category-tabs {
-  position: sticky;
-  top: 80px;
   display: flex;
-  flex-direction: column;
   gap: 2px;
-  padding: 6px;
-  border-radius: var(--radius);
   overflow: visible;
   top: 70px;
   position: static;
@@ -2921,11 +2804,11 @@ dialog.drawer {
 }
 .pos-catalog .category-tabs button {
   justify-content: flex-start;
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 10px;
   text-align: left;
+  width: auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
 }
 
 /* ---------- Bitácora: filtros ordenados ---------- */
@@ -2965,10 +2848,6 @@ dialog.drawer {
   font-size: 12.5px;
   gap: 6px;
 }
-.btn-sm {
-  height: 28px;
-  padding: 0 10px;
-}
 .form-field input,
 .form-field select,
 .list-toolbar select,
@@ -2983,79 +2862,30 @@ dialog.drawer {
 .search-input {
   height: 34px;
 }
-.period-tabs button,
-.category-tabs button,
-.view-toggle button {
-  height: 28px;
-  padding: 0 11px;
-  font-size: 12px;
-}
 .period-tabs,
 .view-toggle {
   padding: 3px;
 }
-.filter-row {
-  flex-wrap: nowrap;
-  gap: 10px;
-  margin-bottom: 10px;
-}
 .filter-row .period-tabs {
   flex-shrink: 1;
   min-width: 0;
-}
-.filter-actions {
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-  gap: 6px;
-}
-.active-filters {
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-.active-filters > span {
-  padding: 3px 9px;
-}
-.branch-chip {
-  height: 32px;
-  font-size: 12px;
 }
 .notification,
 .avatar {
   width: 34px;
   height: 34px;
 }
-.avatar {
-  font-size: 12px;
-}
-.nav-item svg {
-  width: 17px;
-  height: 17px;
-}
-.brand-text {
-  font-size: 15px;
-}
-.brand-mark {
-  width: 32px;
-  height: 32px;
-}
-.sidebar {
-  padding: 18px 12px 14px;
-}
 .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
   margin-bottom: 14px;
 }
-.stat-card {
-  padding: 14px;
-}
-.icon-box {
-  width: 38px;
-  height: 38px;
-}
-.stat-card strong {
-  font-size: 18px;
-}
 .card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
 }
 .modal-heading,
@@ -3081,9 +2911,6 @@ dialog.drawer {
   height: 28px;
   flex-shrink: 0;
 }
-.kpi-value-row strong {
-  font-size: 22px;
-}
 .kpi-link {
   display: inline-flex;
   align-items: center;
@@ -3102,10 +2929,6 @@ dialog.drawer {
 }
 
 /* Campana de alertas con contador */
-.notification {
-  position: relative;
-  color: var(--ink);
-}
 .notification.active {
   background: var(--primary);
   border-color: var(--primary);
@@ -3163,11 +2986,6 @@ dialog.drawer {
 }
 
 /* Dashboard: gráficos y tablas en dos columnas; ventas por sucursal a todo el ancho */
-.dashboard-grid {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 12px;
-  margin-bottom: 12px;
-}
 .dashboard-stack {
   display: grid;
   gap: 12px;
@@ -3308,7 +3126,6 @@ dialog.drawer {
 
 /* Dona centrada en la tarjeta, total en el centro del círculo y leyenda debajo */
 .donut-layout {
-  grid-template-columns: 200px minmax(0, 1fr);
   grid-template-columns: 170px minmax(0, 1fr);
   display: flex;
   flex-direction: column;
@@ -3326,19 +3143,8 @@ dialog.drawer {
   width: 100%;
   font-size: 12px;
 }
-.chart-tooltip {
-  display: grid;
-  gap: 1px;
-  min-width: 130px;
-  padding: 9px 12px;
-  font-size: 12px;
-  line-height: 1.35;
-}
 .chart-tooltip span {
   color: #d4d4e4;
-}
-.chart-tooltip strong {
-  font-size: 14px;
 }
 .chart-tooltip small {
   font-size: 11.5px;
@@ -3736,12 +3542,6 @@ dialog.drawer {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--white);
-}
-.pos-catalog .category-tabs button {
-  width: auto;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
 }
 .product-visual img {
   width: 100%;
