@@ -12,6 +12,12 @@ public interface OrdenCompraService {
 
     OrdenCompraResponse crear(OrdenCompraRequest request);
 
+    /**
+     * Crea una orden en estado PENDIENTE con origen AGENTE a partir de una recomendación del agente de inventario.
+     * La orden requiere aprobación humana como cualquier otra (RF-17).
+     */
+    OrdenCompraResponse crearDesdeAgente(OrdenCompraRequest request);
+
     OrdenCompraResponse crearDesdeAlerta(Long alertaId, OrdenDesdeAlertaRequest request);
 
     OrdenCompraResponse aprobar(Long id);
